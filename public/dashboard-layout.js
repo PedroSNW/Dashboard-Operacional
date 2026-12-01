@@ -9,15 +9,19 @@
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const columns = 12;
     const minColumns = 3;
+    const precision = 1e-6;
     const rowLimit = 2000;
     const defaults = new Map([['chart1', [8, 7]], ['chart3', [4, 7]], ['chart2', [6, 7]], ['chart4', [6, 7]]]);
     const drafts = new Map();
     const animations = new WeakMap();
     let epoch, owner, cards = [], layout = new Map(), drag, resizeFrame;
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    const roundWidth = value => Math.round(value / precision) / (1 / precision);
+    const right = slot => roundWidth(slot.x + slot.w);
     const order = (a, b) => a.y - b.y || a.x - b.x;
-    const sharesColumns = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x;
-    const overlap = (a, b) => sharesColumns(a, b) && a.y < b.y + b.h && a.y + a.h > b.y;
+    const sharesColumns = (a, b) => a.x < right(b) - precision && right(a) > b.x + precision;
+    const sharesRows = (a, b) => a.y < b.y + b.h && a.y + a.h > b.y;
+    const overlap = (a, b) => sharesColumns(a, b) && sharesRows(a, b);
     const height = slots => Math.max(0, ...Array.from(slots.values(), slot => slot.y + slot.h));
     const draft = () => drafts.get(owner);
     const sameSlot = (a, b) => a && b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
@@ -38,9 +42,9 @@
         for (const card of cards) {
             const { key, width, rows } = card;
             const item = known.get(key);
-            if (item && ['x', 'y', 'w', 'h'].every(field => Number.isInteger(item[field]))) {
-                const w = clamp(item.w, minColumns, columns);
-                const slot = { x: clamp(item.x, 0, columns - w), y: clamp(item.y, 0, rowLimit), w, h: clamp(item.h, 5, 16) };
+            if (item && Number.isFinite(item.x) && Number.isFinite(item.w) && Number.isInteger(item.y) && Number.isInteger(item.h)) {
+                const w = roundWidth(clamp(item.w, minColumns, columns));
+                const slot = { x: roundWidth(clamp(item.x, 0, columns - w)), y: clamp(item.y, 0, rowLimit), w, h: clamp(item.h, 5, 16) };
                 fixed.push([key, slot]);
             } else {
                 missing.push({ key, width, rows });
@@ -103,7 +107,7 @@
         if (card.node.querySelector('.dashboard-chart-handles')) return;
         const controls = document.createElement('div');
         controls.className = 'dashboard-chart-handles';
-        for (const [action, text] of [['move', 'Mover'], ['size', 'Redimensionar']]) {
+        for (const [action, text] of [['move', 'Mover'], ['size', 'Ajustar altura']]) {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'v3-button';
@@ -113,7 +117,23 @@
             button.setAttribute('aria-describedby', help.id);
             controls.append(button);
         }
+        for (const [action, label] of [['edge-left', 'esquerda'], ['edge-right', 'direita']]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'dashboard-chart-edge';
+            button.dataset.layoutAction = action;
+            button.setAttribute('aria-label', 'Ajustar borda ' + label + ' de ' + card.node.querySelector('h3,h4')?.textContent.trim());
+            button.setAttribute('aria-describedby', help.id);
+            controls.append(button);
+        }
         plot.before(controls);
+    }
+
+    function renderWidth(node, slot) {
+        node.style.setProperty('--chart-x', slot.x + 1);
+        node.style.setProperty('--chart-w', slot.w);
+        node.style.setProperty('--chart-offset-ratio', slot.x / columns);
+        node.style.setProperty('--chart-width-ratio', slot.w / columns);
     }
 
     function show(animate = false) {
@@ -135,8 +155,10 @@
             const plot = node.querySelector('canvas[id]').closest('.chart-scroll-box')?.parentElement
                 ?? node.querySelector('canvas[id]').parentElement;
             plot.classList.add('dashboard-chart-plot');
-            const { x, y, w, h } = layout.get(key);
-            for (const [name, value] of Object.entries({ x: x + 1, y: y + 1, w, h })) node.style.setProperty('--chart-' + name, value);
+            const slot = layout.get(key);
+            renderWidth(node, slot);
+            node.style.setProperty('--chart-y', slot.y + 1);
+            node.style.setProperty('--chart-h', slot.h);
             if (editing) addHandles({ key, node }, plot);
             else node.querySelector('.dashboard-chart-handles')?.remove();
         }
@@ -177,7 +199,10 @@
     }
 
     function change(key, next) {
-        const projected = projectChange(key, next);
+        applyLayout(key, projectChange(key, next));
+    }
+
+    function applyLayout(key, projected) {
         if ([...projected].every(([id, slot]) => sameSlot(layout.get(id), slot))) return;
         layout = projected;
         draft().slots = Object.fromEntries(layout);
@@ -195,10 +220,51 @@
 
     function adjusted(slot, action, dx, dy) {
         if (action === 'size') {
-            const w = clamp(slot.w + dx, minColumns, columns);
-            return { ...slot, x: Math.min(slot.x, columns - w), w, h: clamp(slot.h + dy, 5, 16) };
+            return { ...slot, h: clamp(slot.h + dy, 5, 16) };
         }
         return { ...slot, x: clamp(slot.x + dx, 0, columns - slot.w), y: clamp(slot.y + dy, 0, Math.min(rowLimit, height(layout))) };
+    }
+
+    function makeDivider(key, edge) {
+        const source = layout.get(key);
+        const boundary = edge === 'edge-left' ? source.x : right(source);
+        const affected = new Map([[key, edge]]);
+        for (const [id, slot] of layout) {
+            if (id === key || !sharesRows(source, slot)) continue;
+            if (edge === 'edge-left' && Math.abs(right(slot) - boundary) < precision) affected.set(id, 'edge-right');
+            if (edge === 'edge-right' && Math.abs(slot.x - boundary) < precision) affected.set(id, 'edge-left');
+        }
+        let min = 0, max = columns;
+        for (const [id, side] of affected) {
+            const slot = layout.get(id);
+            if (side === 'edge-left') max = Math.min(max, right(slot) - minColumns);
+            else min = Math.max(min, slot.x + minColumns);
+            for (const [otherId, other] of layout) {
+                if (affected.has(otherId) || !sharesRows(slot, other)) continue;
+                if (side === 'edge-left' && right(other) <= boundary + precision) min = Math.max(min, right(other));
+                if (side === 'edge-right' && other.x >= boundary - precision) max = Math.min(max, other.x);
+            }
+        }
+        return { boundary, affected, min, max };
+    }
+
+    function resizeDivider(divider, delta) {
+        const boundary = roundWidth(clamp(divider.boundary + delta, divider.min, divider.max));
+        if (boundary === divider.boundary) return layout;
+        const resized = new Map(layout);
+        for (const [key, side] of divider.affected) {
+            const slot = layout.get(key);
+            resized.set(key, side === 'edge-left'
+                ? { ...slot, x: boundary, w: roundWidth(right(slot) - boundary) }
+                : { ...slot, w: roundWidth(boundary - slot.x) });
+        }
+        return resized;
+    }
+
+    function drawDivider() {
+        const step = (grid.clientWidth + 16) / columns;
+        drag.resized = resizeDivider(drag.divider, (drag.point.x - drag.startX) / step);
+        for (const [key, node] of drag.nodes) renderWidth(node, drag.resized.get(key));
     }
 
     function dragFrame(panning = true) {
@@ -234,12 +300,13 @@
         if (panning) drag.frame = requestAnimationFrame(() => dragFrame());
     }
 
-    function endDrag() {
+    function endDrag(restoreWidths = true) {
         if (!drag) return;
-        const { frame, preview, handle, pointer } = drag;
+        const { frame, preview, handle, pointer, nodes } = drag;
         drag = undefined;
         cancelAnimationFrame(frame);
-        preview.remove();
+        preview?.remove();
+        if (restoreWidths && nodes) for (const [key, node] of nodes) renderWidth(node, layout.get(key));
         if (handle.hasPointerCapture(pointer)) handle.releasePointerCapture(pointer);
     }
 
@@ -247,6 +314,15 @@
         const handle = event.target.closest('[data-layout-action]');
         if (!handle || !draft() || event.button !== 0 || drag) return;
         const card = handle.closest('[data-layout-chart]'), key = card.dataset.layoutChart;
+        const action = handle.dataset.layoutAction;
+        if (desktop.matches && action.startsWith('edge-')) {
+            const divider = makeDivider(key, action);
+            const nodes = cards.filter(item => divider.affected.has(item.key)).map(item => [item.key, item.node]);
+            drag = { key, action, handle, pointer: event.pointerId, divider, nodes,
+                point: { x: event.clientX }, startX: event.clientX };
+            handle.setPointerCapture(event.pointerId);
+            return;
+        }
         const preview = document.createElement('div');
         preview.className = 'dashboard-layout-preview';
         preview.setAttribute('aria-hidden', 'true');
@@ -259,11 +335,24 @@
         drag.frame = requestAnimationFrame(() => dragFrame());
     });
     grid.addEventListener('pointermove', event => {
-        if (drag?.pointer === event.pointerId) drag.point = { x: event.clientX, y: event.clientY };
+        if (drag?.pointer !== event.pointerId) return;
+        drag.point = { x: event.clientX, y: event.clientY };
+        if (drag.divider) {
+            cancelAnimationFrame(drag.frame);
+            drag.frame = requestAnimationFrame(drawDivider);
+        }
     });
     grid.addEventListener('pointerup', event => {
         if (drag?.pointer !== event.pointerId) return;
         drag.point = { x: event.clientX, y: event.clientY };
+        if (drag.divider) {
+            drawDivider();
+            const { key, resized } = drag;
+            const sameDashboard = owner === getActiveDashboard();
+            endDrag(!sameDashboard);
+            if (sameDashboard && resized !== layout) applyLayout(key, arrange(Object.fromEntries(resized)));
+            return;
+        }
         dragFrame(false);
         const { key, next } = drag;
         endDrag();
@@ -273,14 +362,19 @@
     grid.addEventListener('lostpointercapture', event => { if (event.pointerId === drag?.pointer) endDrag(); });
     grid.addEventListener('keydown', event => {
         const handle = event.target.closest('[data-layout-action]');
-        if (!handle || !draft()) return;
+        if (!handle || !draft() || drag) return;
         const deltas = { ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0] };
         const delta = deltas[event.key];
         if (!delta) return;
         event.preventDefault();
         const [dx, dy] = delta, key = handle.closest('[data-layout-chart]').dataset.layoutChart;
         const action = handle.dataset.layoutAction;
-        if (desktop.matches && action === 'move' && dy) {
+        if (desktop.matches && action.startsWith('edge-')) {
+            if (dx) {
+                const resized = resizeDivider(makeDivider(key, action), dx * 0.25);
+                if (resized !== layout) applyLayout(key, arrange(Object.fromEntries(resized)));
+            }
+        } else if (desktop.matches && action === 'move' && dy) {
             const from = layout.get(key);
             const neighbours = [...layout.values()].filter(slot => sharesColumns(from, slot) && (slot.y - from.y) * dy > 0);
             const target = neighbours.sort((a, b) => (a.y - b.y) * dy)[0];

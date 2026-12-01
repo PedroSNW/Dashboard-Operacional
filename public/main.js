@@ -3181,6 +3181,7 @@ function openChartModal(chartId = null) {
     populateChartConfigDropdowns();
 
     const spanField = document.getElementById('chartConfigSpan');
+    spanField.querySelector('[data-current-layout-width]')?.remove();
     if (chartId) {
         const chartObj = customCharts.find(c => c.id === chartId);
         if (!chartObj) return;
@@ -3192,7 +3193,15 @@ function openChartModal(chartId = null) {
         const key = editingDefaultChartId || `canvas_${chartId}`;
         const baseSpan = normalizeChartSpan(chartObj.span);
         spanField.dataset.baseWidth = baseSpan;
-        spanField.value = normalizeChartSpan(getActiveDashboard()?.chartLayout?.[key]?.w, baseSpan);
+        const panelWidth = getActiveDashboard()?.chartLayout?.[key]?.w;
+        if (Number.isFinite(panelWidth) && panelWidth >= 3 && panelWidth <= 12 && !Number.isInteger(panelWidth)) {
+            const option = new Option(`${(panelWidth / 12 * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% (layout atual)`, panelWidth);
+            option.dataset.currentLayoutWidth = '';
+            spanField.add(option);
+            spanField.value = String(panelWidth);
+        } else {
+            spanField.value = normalizeChartSpan(panelWidth, baseSpan);
+        }
         document.getElementById('chartConfigInd1').value = chartObj.ind1;
         document.getElementById('chartConfigInd2').value = chartObj.ind2 || '';
         document.getElementById('chartConfigInd3').value = chartObj.ind3 ?? '';
@@ -3252,7 +3261,7 @@ function saveCustomChart(e) {
     const type = document.getElementById('chartConfigType').value;
     const spanField = document.getElementById('chartConfigSpan');
     const selectedSpan = normalizeChartSpan(spanField.value);
-    const widthChanged = String(selectedSpan) !== spanField.dataset.initialWidth;
+    const widthChanged = spanField.value !== spanField.dataset.initialWidth && !spanField.selectedOptions[0]?.hasAttribute('data-current-layout-width');
     const layoutKey = editingDefaultChartId || `canvas_${id}`;
     const changeBaseWidth = widthChanged && !getActiveDashboard()?.chartLayout?.[layoutKey];
     const span = String(changeBaseWidth ? selectedSpan : normalizeChartSpan(spanField.dataset.baseWidth));
