@@ -20,6 +20,7 @@ let kpiCards = [];
 let defaultChartConfigs = {};
 let editingDefaultChartId = null;
 let chart1Inst = null, chart2Inst = null, chart3Inst = null, chart4Inst = null, modalChartInst = null;
+let chartConfigPreview = null;
 let dynamicChartInstances = {};
 let showDataLabels = false;
 let selectedDashboardMonths = null;
@@ -168,7 +169,7 @@ Chart.register({
     beforeInit(chart) {
         const type = chart.config.type;
         const id = chart.canvas.id || '';
-        if (['radar', 'doughnut', 'pie', 'polarArea'].includes(type)) return;
+        if (chart.options.indexAxis === 'y' || ['radar', 'doughnut', 'pie', 'polarArea'].includes(type)) return;
         if (!/^(chart[1-4]|canvas_.+)$/.test(id)) return;
         wrapCanvasForScroll(chart.canvas);
     },
@@ -568,6 +569,14 @@ function downloadChart(chartCanvasId, fileName) {
 
     const safeFileName = String(fileName || 'grafico').replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_');
     const card = canvas.closest('.glass-card') || canvas.closest('article') || canvas.parentElement;
+    if (canvas.hidden) {
+        const table=card.querySelector('.dashboard-chart-table table');
+        if (!table) return;
+        const cell=value=>'"'+(/^\s*[=+\-@]|^[\t\r\n]/.test(value) && !/^-\d+(?:[.,]\d+)*$/.test(value) ? "'"+value:value).replaceAll('"','""')+'"';
+        const csv=Array.from(table.rows,row=>Array.from(row.cells,c=>cell(c.textContent)).join(';')).join('\r\n');
+        reportDownloadBlob(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}),safeFileName+'.csv');
+        return;
+    }
     const titleText = card?.querySelector('h3, h4')?.textContent.trim() || '';
     const descText = card?.querySelector('p')?.textContent.trim() || '';
     const hasHeader = Boolean(titleText);
@@ -1087,18 +1096,14 @@ function normalizeChartSpan(value, fallback = 6) {
 function getDefaultChartConfig(chartId) {
     const findIndicator = text => currentData.findIndex(item => item.indicador.includes(text));
     const defaults = {
-        chart1: { title: 'Evolução de Documentação, Score vs Acidentes & Multas', desc: 'Acompanhamento temporal dos indicadores críticos D\'Granel', type: 'bar', ind1: findIndicator('% CRLV LIBERADOS'), ind2: findIndicator('SCORE'), ind3: findIndicator('Total de acidentes'), ind4: findIndicator('Multas Cobradas Motoristas') },
-        chart2: { title: 'Dimensionamento da Frota', desc: 'Evolução do volume de frota ativa', type: 'bar', ind1: findIndicator('cavalo mecânico'), ind2: findIndicator('semirreboques') },
-        chart3: { title: 'Matriz de Eficiência (%)', desc: 'Comparativo Mês Inicial vs Mais Recente', type: 'radar', ind1: findIndicator('% CRLV LIBERADOS'), ind2: findIndicator('Cronotacógrafo'), ind3: findIndicator('40% de desconto') },
-        chart4: { title: 'Evolução comparativa: sinistros e velocidade', desc: 'Séries descritivas; não demonstram causalidade.', type: 'line', ind1: findIndicator('velocidade permitida'), ind2: findIndicator('Total de acidentes') }
+        chart1: { title: 'Documentação, score, acidentes e multas', desc: 'Resultados por competência com a unidade de cada indicador.', type: 'table', ind1: findIndicator('% CRLV LIBERADOS'), ind2: findIndicator('SCORE'), ind3: findIndicator('Total de acidentes'), ind4: findIndicator('Multas Cobradas Motoristas') },
+        chart2: { title: 'Evolução da frota ativa', desc: 'Cavalos mecânicos e semirreboques por competência.', type: 'line', ind1: findIndicator('cavalo mecânico'), ind2: findIndicator('semirreboques') },
+        chart3: { title: 'Indicadores percentuais', desc: 'Resultados ordenados na última competência do recorte.', type: 'rank', ind1: findIndicator('% CRLV LIBERADOS'), ind2: findIndicator('Cronotacógrafo'), ind3: findIndicator('40% de desconto') },
+        chart4: { title: 'Evolução de acidentes e excesso de velocidade', desc: 'Séries descritivas com escalas independentes.', type: 'line', axisMode:'independent', ind1: findIndicator('velocidade permitida'), ind2: findIndicator('Total de acidentes') }
     };
     const saved = defaultChartConfigs[chartId];
     const usualSpan = { chart1: 8, chart3: 4 }[chartId] ?? 6;
     return { ...defaults[chartId], ...saved, span: normalizeChartSpan(saved?.layoutSpan, usualSpan) };
-}
-
-function getChartJsType(type) {
-    return type === 'horizontalBar' ? 'bar' : type === 'area' ? 'line' : type;
 }
 
 function resolveChartUnit(dataset = {}) {
@@ -1121,35 +1126,6 @@ function formatChartValue(value, unit = '') {
     if (unit === 'R$') return `R$ ${formatted}`;
     if (unit === '%') return `${formatted}%`;
     return formatted;
-}
-
-function buildAxisTicks(unit = '', color = '#94a3b8') {
-    return {
-        color,
-        callback: value => formatChartValue(value, unit)
-    };
-}
-
-function getChartTypeOptions(type, scales) {
-    return {
-        responsive: true,
-        maintainAspectRatio: false,
-        indexAxis: type === 'horizontalBar' ? 'y' : 'x',
-        plugins: {
-            legend: { labels: { color: '#94a3b8' } },
-            tooltip: {
-                callbacks: {
-                    label(context) {
-                        const tooltipValue = context.parsed?.y ?? context.parsed?.x ?? context.parsed ?? 0;
-                        const unit = resolveChartUnit(context.dataset || {});
-                        return `${context.dataset.label || 'Valor'}: ${formatChartValue(tooltipValue, unit)}`;
-                    }
-                }
-            }
-        },
-        scales,
-        animation: false
-    };
 }
 
 function openDefaultChartModal(chartId) {
@@ -1190,85 +1166,107 @@ function deleteDefaultChart(chartId) {
     });
 }
 
-function renderConfiguredDefaultCharts() {
-    ['chart1', 'chart2', 'chart3', 'chart4'].forEach(chartId => {
-        const config = getDefaultChartConfig(chartId);
-        const card = document.getElementById(`defaultChartCard${chartId.slice(-1)}`);
-        if (card) {
-            card.dataset.chartSpan = config.span;
-            card.classList.toggle('hidden', config.deleted === true || !dashboardHasWidget('default-chart', chartId));
-        }
-        if (config.deleted) return;
-        if (!defaultChartConfigs[chartId]) return;
-
-        const instances = { chart1: chart1Inst, chart2: chart2Inst, chart3: chart3Inst, chart4: chart4Inst };
-        if (instances[chartId]) instances[chartId].destroy();
-        const indexes = [config.ind1, config.ind2, config.ind3, config.ind4].filter(index => Number.isInteger(index) && index >= 0);
-        const indicators = indexes.map(index => currentData[index]).filter(Boolean);
-        const labels = getDashboardChartData(indicators[0] || { valores: [] }).labels;
-        if (!indicators.length) return;
-        const supportsYAxis = !['radar', 'doughnut', 'polarArea', 'horizontalBar'].includes(config.type);
-        const usesIndependentAxes = (config.axisMode === 'independent' || new Set(indicators.map(i=>i.und)).size > 1) && supportsYAxis && indicators.length > 1;
-        let datasets = indicators.map((indicator, index) => ({
-            label: indicator.indicador,
-            data: getDashboardChartData(indicator).values,
-            borderColor: ['#eab308', '#10b981', '#38bdf8', '#f43f5e'][index],
-            backgroundColor: ['rgba(234,179,8,.25)', 'rgba(16,185,129,.25)', 'rgba(56,189,248,.25)', 'rgba(244,63,94,.25)'][index],
-            borderWidth: 2,
-            tension: 0.3,
-            fill: config.type === 'line',
-            unit: indicator.und || '',
-            ...(usesIndependentAxes ? { yAxisID: `y${index + 1}` } : {})
-        }));
-        if (chartId === 'chart2' && indicators.length > 1) datasets = [{ label: config.title, data: labels.map((_, index) => indicators.reduce((sum, item) => sum + (getDashboardChartData(item).values[index] || 0), 0)), backgroundColor: 'rgba(56,189,248,.6)', borderRadius: 6 }];
-        const scales = config.type === 'radar'
-            ? { r: { min: 0, beginAtZero: true, pointLabels: { color: '#cbd5e1' } } }
-            : { x: { ticks: { color: '#94a3b8' } }, y: { min: 0, beginAtZero: true, ticks: buildAxisTicks(indicators.some(i => i.und === 'R$') ? 'R$' : indicators.some(i => i.und === '%') ? '%' : 'Qtd', '#94a3b8') } };
-        if (supportsYAxis && indicators.length > 1 && !usesIndependentAxes) {
-            const values = indicators.flatMap(indicator => getDashboardChartData(indicator).values)
-                .filter(value => value !== null && value !== undefined && Number.isFinite(Number(value)));
-            const maxValue = values.length ? Math.max(...values) * 1.1 : undefined;
-            scales.y.max = maxValue > 0 ? maxValue : undefined;
-        }
-        if (usesIndependentAxes) {
-            delete scales.y;
-            const colors = ['#eab308', '#10b981', '#38bdf8', '#f43f5e'];
-
-            indicators.forEach((_, index) => {
-                const yAxisId = `y${index + 1}`;
-                const position = index % 2 === 0 ? 'left' : 'right';
-
-                scales[yAxisId] = {
-                    type: 'linear',
-                    display: true,
-                    position,
-                    min: 0,
-                    beginAtZero: true,
-                    grace: '10%',
-                    ticks: {
-                        color: colors[index % colors.length],
-                        font: { size: 10, weight: 'bold' }
-                    },
-                    grid: {
-                        drawOnChartArea: index === 0,
-                        color: 'rgba(255, 255, 255, 0.05)'
-                    }
-                };
-            });
-        }
-        if (config.type === 'horizontalBar') {
-            scales.x = { min: 0, beginAtZero: true, ticks: { color: '#94a3b8' } };
-            scales.y = { ticks: { color: '#94a3b8' } };
-        }
-        const chart = new Chart(document.getElementById(chartId).getContext('2d'), { type: getChartJsType(config.type), data: { labels, datasets }, options: getChartTypeOptions(config.type, scales) });
-        if (chartId === 'chart1') chart1Inst = chart;
-        if (chartId === 'chart2') chart2Inst = chart;
-        if (chartId === 'chart3') chart3Inst = chart;
-        if (chartId === 'chart4') chart4Inst = chart;
-    });
+function buildDashboardChart(config) {
+    const indexes = [config.ind1,config.ind2,config.ind3,config.ind4]
+        .filter(index=>index!==null && index!==undefined && index!=='' && Number.isInteger(Number(index)));
+    const indicators = [...new Set(indexes.map(Number))].map(index=>currentData[index]).filter(Boolean);
+    return DashboardCharts.build(config,indicators,getSelectedDashboardMonthLabels(),getDashboardChartData,
+        document.documentElement.dataset.theme==='dark');
 }
 
-async function salvarEstadoSupabase(prepared) {
+function dashboardChartTable(model) {
+    const region = document.createElement('div');
+    region.className = 'dashboard-chart-table';
+    region.tabIndex=0;
+    region.setAttribute('role','region');
+    region.setAttribute('aria-label','Valores dos indicadores por competência');
+    const table=document.createElement('table');
+    const head=table.createTHead().insertRow();
+    for (const label of model.headers) {
+        const cell=document.createElement('th');
+        cell.scope='col';
+        cell.textContent=label;
+        head.append(cell);
+    }
+    const body=table.createTBody();
+    for (const row of model.rows) {
+        const target=body.insertRow();
+        row.forEach((value,index)=>{
+            const cell=document.createElement(index===0?'th':'td');
+            if(index===0)cell.scope='row';
+            cell.textContent=value;
+            target.append(cell);
+        });
+    }
+    region.append(table);
+    return region;
+}
+
+function renderDashboardChart(canvas,model,title) {
+    const box=canvas.closest('.chart-scroll-box')||canvas;
+    const parent=box.parentElement;
+    if(parent.nextElementSibling?.classList.contains('dashboard-chart-reading'))parent.nextElementSibling.remove();
+    if (model.chart && (model.chart.options.indexAxis==='y'||model.chart.type==='doughnut'||model.chart.type==='radar') && box!==canvas) {
+        box.before(canvas);
+        box.remove();
+    }
+    const canvasBox=canvas.closest('.chart-scroll-box')||canvas;
+    parent.classList.add('dashboard-chart-viewport');
+    canvasBox.hidden=!model.chart;
+    canvas.hidden=!model.chart;
+    parent.hidden=!model.chart;
+    const reading=document.createElement('div');
+    reading.className='dashboard-chart-reading';
+    const note=model.table.issue||model.note;
+    if(note){
+        const text=document.createElement('p');
+        text.textContent=note;
+        reading.append(text);
+    }
+    if(model.table.rows.length){
+        const data=dashboardChartTable(model.table);
+        if(model.chart){
+            const details=document.createElement('details');
+            const summary=document.createElement('summary');
+            summary.textContent='Ver valores';
+            details.append(summary,data);
+            reading.append(details);
+        }else reading.append(data);
+    }
+    parent.after(reading);
+    const download=canvas.closest('.glass-card')?.querySelector('button[onclick^="downloadChart("]');
+    if(download){
+        download.title=model.chart?'Baixar gráfico em PNG':'Baixar valores em CSV';
+        download.setAttribute('aria-label',download.title);
+        download.disabled=!model.chart&&!model.table.rows.length;
+    }
+    if(!model.chart)return null;
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label',title||'Prévia do gráfico');
+    return new Chart(canvas.getContext('2d'),model.chart);
+}
+
+function renderConfiguredDefaultCharts() {
+    const previous=[chart1Inst,chart2Inst,chart3Inst,chart4Inst];
+    const instances=['chart1','chart2','chart3','chart4'].map((id,index)=>{
+        previous[index]?.destroy();
+        const config=getDefaultChartConfig(id);
+        const canvas=document.getElementById(id);
+        const card=document.getElementById('defaultChartCard'+(index+1));
+        card.dataset.chartSpan=config.span;
+        card.classList.toggle('hidden',config.deleted===true||!dashboardHasWidget('default-chart',id));
+        card.querySelector('h3').textContent=config.title;
+        const caption=card.querySelector('p')||document.createElement('p');
+        if(!caption.isConnected)card.querySelector('h3').after(caption);
+        caption.classList.add('dashboard-chart-caption');
+        caption.textContent=config.desc||'';
+        if(card.classList.contains('hidden'))return null;
+        return renderDashboardChart(canvas,buildDashboardChart(config),config.title);
+    });
+    [chart1Inst,chart2Inst,chart3Inst,chart4Inst]=instances;
+}
+
+function salvarEstadoSupabase(prepared) {
     const pendingSave = supabaseSaveQueue.then(()=>persistirEstadoSupabase(prepared));
     supabaseSaveQueue = pendingSave.catch(error => {
         console.error('Erro ao processar gravação no Supabase:', error);
@@ -3010,167 +3008,7 @@ function deleteKpi(kpiId) {
 
 // RENDERIZAÇÃO DOS GRÁFICOS PADRÃO
 function renderCharts() {
-    const dashboardView = document.getElementById('view-dashboard');
-    if (dashboardView && dashboardView.classList.contains('hidden')) return;
-
-    const crlvObj = currentData.find(d => d.indicador.includes('% CRLV LIBERADOS')) || { valores: [] };
-    const scoreObj = currentData.find(d => d.indicador.includes('SCORE')) || { valores: [] };
-    const multasObj = currentData.find(d => d.indicador.includes('Multas Cobradas Motoristas')) || { valores: [] };
-    const acidentesObj = currentData.find(d => d.indicador.includes('Total de acidentes')) || { valores: [] };
-    const velObj = currentData.find(d => d.indicador.includes('velocidade permitida')) || { valores: [] };
-    const chartMonths = getDashboardChartData(crlvObj).labels.length > 0
-        ? getDashboardChartData(crlvObj).labels
-        : getSelectedDashboardMonthLabels(mesesLabels);
-    const monthlyValues = item => getDashboardChartData(item).values;
-
-    // Chart 1
-    const ctx1 = document.getElementById('chart1').getContext('2d');
-    if (chart1Inst) chart1Inst.destroy();
-    chart1Inst = new Chart(ctx1, {
-        type: 'bar',
-        data: {
-            labels: chartMonths,
-            datasets: [
-                { label: '% CRLV', data: monthlyValues(crlvObj), type: 'line', borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.1)', fill: true, tension: 0.3, yAxisID: 'y1', unit: '%' },
-                { label: 'Score Motorista', data: monthlyValues(scoreObj), type: 'line', borderColor: '#eab308', borderDash: [5, 5], tension: 0.3, yAxisID: 'y2', unit: 'pts' },
-                { label: 'Acidentes', data: monthlyValues(acidentesObj), backgroundColor: 'rgba(244, 63, 94, 0.8)', borderRadius: 6, yAxisID: 'y3', unit: 'Qtd' },
-                { label: 'Multas Motorista', data: monthlyValues(multasObj), backgroundColor: 'rgba(234, 179, 8, 0.7)', borderRadius: 6, yAxisID: 'y3', unit: 'R$' }
-            ]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: {
-                legend: { labels: { color: '#94a3b8' } },
-                tooltip: {
-                    callbacks: {
-                        label(context) {
-                            const tooltipValue = context.parsed?.y ?? context.parsed?.x ?? context.parsed ?? 0;
-                            const unit = resolveChartUnit(context.dataset || {});
-                            return `${context.dataset.label || 'Valor'}: ${formatChartValue(tooltipValue, unit)}`;
-                        }
-                    }
-                }
-            },
-            scales: {
-                x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                y1: { position: 'left', min: 0, beginAtZero: true, max: 100, ticks: buildAxisTicks('%', '#94a3b8') },
-                y2: { position: 'right', min: 0, beginAtZero: true, ticks: buildAxisTicks('pts', '#94a3b8'), grid: { drawOnChartArea: false } },
-                y3: { position: 'right', min: 0, beginAtZero: true, ticks: buildAxisTicks(multasObj.und === 'R$' ? 'R$' : 'Qtd', '#94a3b8'), grid: { drawOnChartArea: false } }
-            }
-        }
-    });
-
-    // Chart 2 (Evolução da Frota)
-    const cavaloObj = currentData.find(d => d.indicador.includes('cavalo mecânico')) || { valores: [] };
-    const reboqueObj = currentData.find(d => d.indicador.includes('semirreboques')) || { valores: [] };
-    const frotaTotal = chartMonths.map((_, i) => ((monthlyValues(cavaloObj)[i] || 0) + (monthlyValues(reboqueObj)[i] || 0)));
-
-    const ctx2 = document.getElementById('chart2').getContext('2d');
-    if (chart2Inst) chart2Inst.destroy();
-    chart2Inst = new Chart(ctx2, {
-        type: 'bar',
-        data: {
-            labels: chartMonths,
-            datasets: [
-                { label: 'Frota Ativa Total', data: frotaTotal, backgroundColor: 'rgba(56, 189, 248, 0.6)', borderRadius: 6 }
-            ]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { labels: { color: '#94a3b8' } } },
-            scales: {
-                x: { ticks: { color: '#38bdf8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                y: { min: 0, beginAtZero: true, ticks: { color: '#38bdf8' }, grid: { color: 'rgba(255,255,255,0.05)' } }
-            }
-        }
-    });
-
-    // Chart 3 (Radar D'Granel)
-    const tacoObj = currentData.find(d => d.indicador.includes('Cronotacógrafo')) || { valores: [] };
-    const desc40Obj = currentData.find(d => d.indicador.includes('40% de desconto')) || { valores: [] };
-
-    const crlvValues = monthlyValues(crlvObj);
-    const tacoValues = monthlyValues(tacoObj);
-    const desc40Values = monthlyValues(desc40Obj);
-    const crlvFirst = crlvValues[0] ?? 0;
-    const tacoFirst = tacoValues[0] ?? 0;
-    const descFirst = desc40Values[0] ?? 0;
-
-    const crlvLastVal = getLastValid(crlvValues, chartMonths);
-    const tacoLastVal = getLastValid(tacoValues, chartMonths);
-    const descLastVal = getLastValid(desc40Values, chartMonths);
-
-    const lastMonthLabel = crlvLastVal.month !== '-' ? crlvLastVal.month : chartMonths[chartMonths.length - 1];
-    document.getElementById('radarSubTitle').textContent = `Comparativo ${chartMonths[0]} vs ${lastMonthLabel}`;
-
-    const ctx3 = document.getElementById('chart3').getContext('2d');
-    if (chart3Inst) chart3Inst.destroy();
-    chart3Inst = new Chart(ctx3, {
-        type: 'radar',
-        data: {
-            labels: ['CRLV (%)', 'Cronotacógrafo (%)', 'Multa Desc. 40% (%)'],
-            datasets: [
-                { label: chartMonths[0], data: [crlvFirst, tacoFirst, descFirst], borderColor: '#94a3b8', backgroundColor: 'rgba(148, 163, 184, 0.15)' },
-                { label: lastMonthLabel, data: [crlvLastVal.val || 0, tacoLastVal.val || 0, descLastVal.val || 0], borderColor: '#eab308', backgroundColor: 'rgba(234, 179, 8, 0.25)' }
-            ]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { labels: { color: '#94a3b8' } } },
-            scales: { r: { min: 0, beginAtZero: true, grid: { color: 'rgba(255,255,255,0.1)' }, pointLabels: { color: '#cbd5e1' }, ticks: { display: false } } }
-        }
-    });
-
-    // Chart 4 (Sinistros vs Velocidade)
-    const ctx4 = document.getElementById('chart4').getContext('2d');
-    if (chart4Inst) chart4Inst.destroy();
-    chart4Inst = new Chart(ctx4, {
-        type: 'line',
-        data: {
-            labels: chartMonths,
-            datasets: [
-                {
-                    label: 'Excessos de Velocidade',
-                    data: monthlyValues(velObj),
-                    borderColor: '#eab308',
-                    backgroundColor: 'rgba(234, 179, 8, 0.15)',
-                    borderDash: [5, 5],
-                    tension: 0.3,
-                    yAxisID: 'yVel',
-                    fill: true,
-                    borderWidth: 2
-                },
-                {
-                    label: 'Total de Sinistros',
-                    data: monthlyValues(acidentesObj),
-                    borderColor: '#f43f5e',
-                    backgroundColor: '#f43f5e',
-                    tension: 0.3,
-                    yAxisID: 'ySin',
-                    borderWidth: 3
-                }
-            ]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { labels: { color: '#94a3b8' } } },
-            scales: {
-                x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                ySin: {
-                    type: 'linear', position: 'left', min: 0, beginAtZero: true,
-                    ticks: { color: '#94a3b8' },
-                    grid: { color: 'rgba(255,255,255,0.05)' },
-                    title: { display: true, text: 'Acidentes (Vol.)', color: '#94a3b8', font: { size: 10 } }
-                },
-                yVel: {
-                    type: 'linear', position: 'right', min: 0, beginAtZero: true,
-                    ticks: { color: '#94a3b8' },
-                    grid: { drawOnChartArea: false },
-                    title: { display: true, text: 'Infrações de Velocidade', color: '#94a3b8', font: { size: 10 } }
-                }
-            }
-        }
-    });
+    if (document.getElementById('view-dashboard')?.classList.contains('hidden')) return;
     renderConfiguredDefaultCharts();
     window.DGranelChartLayout?.refresh();
 }
@@ -3223,8 +3061,49 @@ function openChartModal(chartId = null) {
     }
 
     spanField.dataset.initialWidth = spanField.value;
+    const typeField=document.getElementById('chartConfigType');
+    typeField.querySelector('[value="polarArea"]').hidden=typeField.value!=='polarArea';
     document.getElementById('modalChartConfig').classList.remove('hidden');
+    updateChartConfigPreview();
 }
+
+function readChartConfigSelection() {
+    const form = document.getElementById('chartConfigForm');
+    const type = document.getElementById('chartConfigType').value;
+    const indexes = [1,2,3,4].map(n=>{
+        const value=document.getElementById('chartConfigInd'+n).value;
+        return value===''?null:Number(value);
+    });
+    const items = indexes.filter(index=>index!==null).map(index=>currentData[index]).filter(Boolean);
+    const shared = items.length < 2 || (DashboardCharts.unit(items[0]) && items.every(item=>DashboardCharts.unit(item).toLowerCase()===DashboardCharts.unit(items[0]).toLowerCase()));
+    const axisMode = form.querySelector('input[name="chartAxisMode"]:checked')?.value || 'single';
+    const count = items.length;
+    let error = '';
+    const selected = indexes.filter(i=>i!==null);
+    if (!count || indexes[0]===null) error = 'Escolha o indicador principal.';
+    else if (new Set(selected).size!==selected.length) error = 'Selecione cada indicador uma vez.';
+    else if (type==='doughnut' && (count!==1 || DashboardCharts.unit(items[0])!=='%')) error = 'Escolha um único indicador percentual para usar a rosca.';
+    else if (type==='area' && count!==1) error = 'Escolha uma única série para usar área preenchida.';
+    else if ((type==='rank'||type==='radar') && (!shared || count<(type==='rank'?2:3))) error = 'Escolha indicadores distintos com a mesma unidade para este tipo de gráfico.';
+    return {config:{type,axisMode,ind1:indexes[0],ind2:indexes[1],ind3:indexes[2],ind4:indexes[3]},error};
+}
+
+function updateChartConfigPreview() {
+    const {config,error} = readChartConfigSelection();
+    const model = buildDashboardChart(config);
+    document.getElementById('chartTypeGuide').textContent=DashboardCharts.guidance[config.type]||'';
+    document.getElementById('chartScaleFields').hidden=!['line','bar','horizontalBar','area'].includes(config.type);
+    document.getElementById('chartConfigMessage').textContent=error;
+    document.getElementById('chartConfigForm').querySelector('[type="submit"]').disabled=Boolean(error);
+    chartConfigPreview?.destroy();
+    chartConfigPreview=renderDashboardChart(document.getElementById('chartConfigPreview'),model,'Prévia do gráfico');
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+    document.getElementById('chartConfigForm').addEventListener('change',event=>{
+        if(event.target.matches('#chartConfigType,[id^="chartConfigInd"],[name="chartAxisMode"]'))updateChartConfigPreview();
+    });
+});
 
 function populateChartConfigDropdowns() {
     const select1 = document.getElementById('chartConfigInd1');
@@ -3240,12 +3119,12 @@ function populateChartConfigDropdowns() {
     currentData.forEach((item, index) => {
         const opt1 = document.createElement('option');
         opt1.value = index;
-        opt1.textContent = `[${item.setor}] ${item.indicador}`;
+        opt1.textContent = `[${item.setor}] ${item.indicador} · ${DashboardCharts.unit(item)||'unidade não informada'}`;
         select1.appendChild(opt1);
 
         const opt2 = document.createElement('option');
         opt2.value = index;
-        opt2.textContent = `[${item.setor}] ${item.indicador}`;
+        opt2.textContent = opt1.textContent;
         select2.appendChild(opt2);
         select3.appendChild(opt2.cloneNode(true));
         select4.appendChild(opt2.cloneNode(true));
@@ -3254,27 +3133,24 @@ function populateChartConfigDropdowns() {
 
 function saveCustomChart(e) {
     e.preventDefault();
+    const {config,error}=readChartConfigSelection();
+    if(error){updateChartConfigPreview();document.getElementById('chartConfigMessage').scrollIntoView({block:'nearest'});return;}
+    const dashboard=getActiveDashboard();
+    if(!editingDefaultChartId&&!dashboard){
+        document.getElementById('chartConfigMessage').textContent='Abra um painel antes de salvar o gráfico.';
+        return;
+    }
 
     const id = document.getElementById('chartConfigId').value || 'chart_' + Date.now();
     const title = document.getElementById('chartConfigTitle').value;
     const desc = document.getElementById('chartConfigDesc').value;
-    const type = document.getElementById('chartConfigType').value;
     const spanField = document.getElementById('chartConfigSpan');
     const selectedSpan = normalizeChartSpan(spanField.value);
     const widthChanged = spanField.value !== spanField.dataset.initialWidth && !spanField.selectedOptions[0]?.hasAttribute('data-current-layout-width');
     const layoutKey = editingDefaultChartId || `canvas_${id}`;
     const changeBaseWidth = widthChanged && !getActiveDashboard()?.chartLayout?.[layoutKey];
     const span = String(changeBaseWidth ? selectedSpan : normalizeChartSpan(spanField.dataset.baseWidth));
-    const ind1 = parseInt(document.getElementById('chartConfigInd1').value);
-    const ind2Val = document.getElementById('chartConfigInd2').value;
-    const ind2 = ind2Val !== '' ? parseInt(ind2Val) : null;
-    const ind3Val = document.getElementById('chartConfigInd3').value;
-    const ind3 = ind3Val !== '' ? parseInt(ind3Val) : null;
-    const ind4Val = document.getElementById('chartConfigInd4').value;
-    const ind4 = ind4Val !== '' ? parseInt(ind4Val) : null;
-    const axisMode = document.querySelector('input[name="chartAxisMode"]:checked').value;
-
-    const chartObject = { id, title, desc, type, span, ind1, ind2, ind3, ind4, axisMode };
+    const chartObject = { id, title, desc, span,...config };
 
     if (widthChanged) window.DGranelChartLayout?.setWidth(layoutKey, selectedSpan);
     if (editingDefaultChartId) {
@@ -3296,7 +3172,6 @@ function saveCustomChart(e) {
         customCharts.push(chartObject);
     }
 
-    const dashboard = getActiveDashboard();
     if (!dashboard.widgets.some(widget => widget.type === 'custom-chart' && widget.ref === id)) {
         dashboard.widgets.push({ id: `widget_${id}`, type: 'custom-chart', ref: id });
     }
@@ -3345,19 +3220,6 @@ function renderDynamicCharts() {
 
     customCharts.forEach(c => {
         if (!dashboardHasWidget('custom-chart', c.id)) return;
-        const indObj1 = currentData[c.ind1];
-        if (!indObj1) return;
-
-        const indicatorIndexes = [c.ind1, c.ind2, c.ind3, c.ind4]
-            .filter(index => index !== null && index !== undefined && !isNaN(index));
-        const indicatorObjects = indicatorIndexes.map(index => currentData[index]).filter(Boolean);
-        const indObj2 = indicatorObjects[1] || null;
-        const chartMonthData = getDashboardChartData(indObj1);
-        const chartLabels = chartMonthData.labels.length > 0
-            ? chartMonthData.labels
-            : getSelectedDashboardMonthLabels(mesesLabels);
-        const usesIndependentAxes = (c.axisMode === 'independent' || new Set(indicatorObjects.map(i=>i.und)).size > 1) && ['line','bar','horizontalBar','area'].includes(c.type) && indicatorObjects.length > 1;
-
         const wrapper = document.createElement('div');
         wrapper.className = 'dashboard-custom-chart glass-card rounded-2xl p-5 flex flex-col';
         wrapper.dataset.chartSpan = normalizeChartSpan(c.span);
@@ -3390,93 +3252,8 @@ function renderDynamicCharts() {
 
         container.appendChild(wrapper);
 
-        const datasetColors = ['#eab308', '#10b981', '#38bdf8', '#f43f5e'];
-        const datasets = indicatorObjects.map((indicator, index) => ({
-            label: indicator.indicador,
-            data: getDashboardChartData(indicator).values,
-            borderColor: datasetColors[index],
-            backgroundColor: c.type === 'doughnut'
-                ? ['#eab308', '#10b981', '#38bdf8', '#f43f5e']
-                : `${datasetColors[index]}33`,
-            borderWidth: 2,
-            tension: 0.3,
-            fill: c.type === 'area',
-            unit: indicator.und || '',
-            yAxisID: usesIndependentAxes ? `y${index + 1}` : 'y'
-        }));
-
-        let maxValue = 0;
-        if (indicatorObjects.length > 1 && !usesIndependentAxes) {
-            indicatorObjects.forEach(indicator => {
-                const values = getDashboardChartData(indicator).values.filter(v => v !== null && v !== undefined && !isNaN(v));
-                if (values.length > 0) {
-                    maxValue = Math.max(maxValue, Math.max(...values));
-                }
-            });
-            maxValue = maxValue > 0 ? Math.ceil(maxValue * 1.1) : 100; // Adiciona 10% de margem
-        }
-
-        const scalesObj = {
-            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } }
-        };
-
-        if (c.type !== 'radar' && c.type !== 'doughnut' && c.type !== 'polarArea') {
-            if (indicatorObjects.length > 1) {
-                if (usesIndependentAxes) {
-                    indicatorObjects.forEach((_, index) => {
-                        const yAxisId = `y${index + 1}`;
-                        const position = index % 2 === 0 ? 'left' : 'right';
-
-                        scalesObj[yAxisId] = {
-                            type: 'linear',
-                            display: true,
-                            position,
-                            min: 0,
-                            beginAtZero: true,
-                            grace: '10%',
-                            ticks: {
-                                color: datasetColors[index % datasetColors.length],
-                                font: { size: 10, weight: 'bold' },
-                                callback: value => formatChartValue(value, indicatorObjects[index]?.und || '')
-                            },
-                            grid: {
-                                drawOnChartArea: index === 0,
-                                color: 'rgba(255, 255, 255, 0.05)'
-                            }
-                        };
-                    });
-                } else {
-                    scalesObj.y = {
-                        min: 0,
-                        max: maxValue > 0 ? maxValue : undefined,
-                        beginAtZero: true,
-                        ticks: { color: '#94a3b8' },
-                        grid: { color: 'rgba(255,255,255,0.05)' },
-                        title: { display: true, text: 'Valores Comparativos', color: '#94a3b8', font: { size: 10, weight: 'bold' } }
-                    };
-                }
-            } else {
-                scalesObj.y = { min: 0, beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: 'Valores', color: '#94a3b8', font: { size: 10, weight: 'bold' } } };
-            }
-        } else if (c.type === 'radar') {
-            scalesObj.r = { min: 0, beginAtZero: true, grid: { color: 'rgba(255,255,255,0.1)' }, pointLabels: { color: '#cbd5e1' }, ticks: { display: false } };
-        }
-        if (c.type === 'horizontalBar') {
-            scalesObj.x = { min: 0, beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } };
-            scalesObj.y = { ticks: { color: '#94a3b8' } };
-        }
-
-        const ctx = document.getElementById(`canvas_${c.id}`).getContext('2d');
-        dynamicChartInstances[c.id] = new Chart(ctx, {
-            type: getChartJsType(c.type),
-            data: {
-                labels: chartLabels,
-                datasets: datasets
-            },
-            options: {
-                ...getChartTypeOptions(c.type, scalesObj)
-            }
-        });
+        const canvas=document.getElementById('canvas_'+c.id);
+        dynamicChartInstances[c.id]=renderDashboardChart(canvas,buildDashboardChart(c),c.title);
     });
     initPXStyleAnimations(container);
     window.DGranelChartLayout?.refresh();
@@ -3700,29 +3477,9 @@ function refreshDetailModal(index) {
 
     requestAnimationFrame(() => {
         if (modal.classList.contains('hidden') || detailModalIndex !== index || modalChartInst) return;
-        modalChartInst = new Chart(canvas.getContext('2d'), {
-            type: 'line',
-            data: {
-                labels: chartLabels,
-                datasets: [{
-                    label: item.indicador,
-                    data: chartMonthData.values,
-                    borderColor: '#eab308',
-                    backgroundColor: 'rgba(234, 179, 8, 0.15)',
-                    fill: true,
-                    tension: 0.3,
-                    borderWidth: 3
-                }]
-            },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { display: false }, annotation: { annotations: indicatorGoalAnnotations(item) } },
-                scales: {
-                    x: { ticks: { color: '#94a3b8' } },
-                    y: { beginAtZero: true, ticks: { color: '#94a3b8' } }
-                }
-            }
-        });
+        const model=DashboardCharts.build({type:'line'},[item],chartLabels,()=>chartMonthData,document.documentElement.dataset.theme==='dark');
+        if(model.chart)model.chart.options.plugins.annotation={annotations:indicatorGoalAnnotations(item)};
+        if(model.chart)modalChartInst=new Chart(canvas.getContext('2d'),model.chart);
     });
 }
 
@@ -3843,6 +3600,7 @@ async function deleteIndicator(index) {
 }
 
 function closeModal(id) {
+    if(id==='modalChartConfig'){chartConfigPreview?.destroy();chartConfigPreview=null;}
     window.DGranelMotion?.retireModal(document.getElementById(id));
     document.getElementById(id).classList.add('hidden');
     if (id === 'modalDetail') {

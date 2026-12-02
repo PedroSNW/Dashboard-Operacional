@@ -125,6 +125,22 @@ body:not(.authenticated) .workspace-skip { display: none; }
 #workspaceDataMessage { font-size: 12px; overflow-wrap: anywhere; }
 .workspace-data-actions:has(button:not([hidden])) { margin-top: 10px; }
 #opExportStatus:empty { display: none; }
+.dashboard-chart-caption,.dashboard-chart-reading > p {
+    margin-block: 4px;
+    font-size: 12px;
+    color: var(--ds-muted);
+}
+.dashboard-chart-viewport[hidden], #chartScaleFields[hidden] { display: none; }
+.dashboard-chart-reading { margin-block-start: 9px; min-width: 0; }
+.dashboard-chart-reading:empty { display: none; }
+.dashboard-chart-reading summary { cursor: pointer; font-size: 12px; color: var(--ds-brand); }
+.dashboard-chart-table { max-width: 100%; overflow: auto; margin-block-start: 6px; }
+.dashboard-chart-table table { width: 100%; }
+.workspace-v3 .dashboard-chart-table :is(th,td) { padding: 8px; text-align: right; white-space: nowrap; }
+.workspace-v3 .dashboard-chart-table tr > :first-child { white-space: normal; min-width: 145px; text-align: left; text-transform: none; }
+.dashboard-chart-preview { height: 225px; position: relative; min-width: 0; }
+#dynamicChartsContainer[data-arranged] .dashboard-chart-viewport[hidden] + .dashboard-chart-reading { flex: 1; min-height: 0; overflow: auto; }
+#dynamicChartsContainer[data-arranged] .dashboard-chart-reading details > .dashboard-chart-table { max-height: 160px; }
 @media (max-width: 1023px) {
     .workspace-data-trigger:has(.v3-sync[data-state="success"]) { display: none; }
     .workspace-data-trigger:has(.v3-sync:not([data-state="success"])) {

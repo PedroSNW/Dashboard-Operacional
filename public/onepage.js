@@ -116,7 +116,7 @@
             const base = JSON.stringify(identity);
             const occurrence = counts.get(base) ?? 0;
             counts.set(base, occurrence + 1);
-            return {key:JSON.stringify([...identity,occurrence]), id:i.id??'indice:'+index, name:i.indicador, sector:i.setor, unit:i.und, meta:i.meta,
+            return {key:JSON.stringify([...identity,occurrence]), id:i.id??'indice:'+index, name:i.indicador, sector:i.setor, unit:DashboardCharts.unit(i), meta:i.meta,
                 zeroConfirmed:i.metaZeroConfirmada === true, values:i.valores};
         });
         return {months:snap.mesesLabels, items, version:pendingTracker.version};
@@ -401,7 +401,7 @@
         const axisColor = landscape ? '#D9E5F9' : '#435572';
         const tickFont = {size:landscape ? 15 : 14};
         const datasets = [{label:item.name, data, borderColor:color, backgroundColor:block.chart === 'bar' ? color : '#0000',
-            borderWidth:2, pointRadius:data.length <= 18 ? 3 : 0, spanGaps:false}];
+            borderWidth:2, pointRadius:data.length <= 18 ? 3 : 0, spanGaps:false,tension:0}];
         if (target) datasets.push({type:'line',label:'Meta',data:data.map(() => item.meta),borderColor:landscape?'#B1D5FF':'#825008',borderDash:[7,5],
             borderWidth:1.5,backgroundColor:'#0000',pointRadius:0,datalabels:{display:false}});
         let instance;
@@ -454,7 +454,7 @@
     function renderDonut(card, item, point, exportCharts) {
         const value = valueAt(item,point);
         card.append(node('p',point.label,'op-paper-meta'));
-        if (item.unit?.trim() !== '%' || value === null || value < 0 || value > 100) {
+        if (!DashboardCharts.percentValue(value,item.unit)) {
             card.append(node('strong',valueText(value,item.unit),'op-kpi-value'),
                 node('p','A rosca requer um valor percentual entre 0% e 100%.','op-paper-meta'));
             return;

@@ -159,7 +159,7 @@
             renderWidth(node, slot);
             node.style.setProperty('--chart-y', slot.y + 1);
             node.style.setProperty('--chart-h', slot.h);
-            if (editing) addHandles({ key, node }, plot);
+            if (editing) addHandles({ key, node }, plot.hidden ? plot.nextElementSibling ?? plot : plot);
             else node.querySelector('.dashboard-chart-handles')?.remove();
         }
         const visible = new Set(displayed.map(({ node }) => node));

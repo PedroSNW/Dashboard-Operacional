@@ -181,9 +181,11 @@ function setManagementPreviewExpanded(expanded){
     }else{managementCharts.forEach(c=>c.destroy());managementCharts=[];details.replaceChildren();delete details.dataset.rendered;}
 }
 function managementChartSource(i,r=managementReport,forPdf=false){
-    const blue=forPdf||document.body.classList.contains('light-theme')?'#0b4c8e':'#78adeb';
-    return {data:{labels:[...r.competencias],datasets:[{label:i.unidade??'Valor',data:[...i.valores],
-        borderColor:blue,backgroundColor:blue+'22',pointBackgroundColor:'#f4cc18',spanGaps:false,tension:0.15,pointRadius:3}]}};
+    const dark=!forPdf&&!document.body.classList.contains('light-theme');
+    const chart=DashboardCharts.build({type:'line'},[i],r.competencias,()=>({labels:r.competencias,values:i.valores}),dark).chart;
+    if(!chart)return null;
+    chart.options.plugins.datalabels={display:false};
+    return chart;
 }
 function renderIndicatorTechnicalCards(preview,r){
     r.indicators.forEach(i=>{
@@ -197,8 +199,8 @@ function renderIndicatorTechnicalCards(preview,r){
         const table=document.createElement('table');table.className='w-full text-sm';const head=document.createElement('tr');['Competência','Valor','Variação absoluta','Variação %'].forEach(t=>head.append(reportNode('th',t)));table.append(head);
         s.mensais.forEach(p=>{const row=document.createElement('tr');[p.competencia,reportValue(p.valor),reportValue(p.variacaoAnterior?.absoluta),reportValue(p.variacaoAnterior?.percentual)].forEach(t=>row.append(reportNode('td',t,'p-2 border-b border-slate-700')));table.append(row);});
         const scroll=document.createElement('div');scroll.className='overflow-x-auto';scroll.append(table);details.append(scroll);card.append(details);preview.append(card);
-        const light=document.body.classList.contains('light-theme');
-        if(hasChart)managementCharts.push(new Chart(canvas,{type:'line',...managementChartSource(i,r),options:{responsive:true,maintainAspectRatio:false,animation:false,devicePixelRatio:2,plugins:{legend:{display:false},datalabels:{display:false}},scales:{x:{ticks:{color:light?'#334155':'#cbd5e1'}},y:{beginAtZero:true,ticks:{color:light?'#334155':'#cbd5e1'}}}}}));
+        const chart=hasChart?managementChartSource(i,r):null;
+        if(chart)managementCharts.push(new Chart(canvas,chart));
     });
 }
 function renderManagementReportV6Details(){
@@ -228,7 +230,7 @@ function renderManagementExecutiveDetails(){
     section('Resultados que orientam a reunião',e.detailIds.map(id=>ReportExecutive.narrative(r.indicators.find(i=>i.id===id),dimension(id))));
     if(e.observations.length)section('Leitura conjunta dos resultados',e.observations.map(o=>o.text));
     section('Pontos de atenção do recorte',e.criticalIds.length?e.criticalIds.map(id=>{const d=dimension(id);return name(id)+': '+(d?.operational?.validated&&d.operational.level==='Alta'?'avaliar o critério operacional aprovado: '+d.operational.reference:ReportExecutive.financial(r.indicators.find(i=>i.id===id),d).neutral?'validar a natureza dos valores.':d?.off?'avaliar a distância da meta.':d?.worse?'avaliar a piora no período.':'critério operacional validado; consultar a área responsável.');}):['Sem pontos sinalizados pelos critérios disponíveis; isso não comprova ausência de risco.']);
-    for(const id of reportFormatChartIds(r)){const i=r.indicators.find(i=>i.id===id),area=section(i.indicador,[]),box=reportNode('div','','h-56 relative'),canvas=document.createElement('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Evolução de '+i.indicador);box.append(canvas);area.append(box);managementCharts.push(new Chart(canvas,{type:'line',data:managementChartSource(i,r).data,options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},datalabels:{display:false}},scales:{y:{beginAtZero:true}}}}));}
+    for(const id of reportFormatChartIds(r)){const i=r.indicators.find(i=>i.id===id),area=section(i.indicador,[]),box=reportNode('div','','h-56 relative'),canvas=document.createElement('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Evolução de '+i.indicador);box.append(canvas);area.append(box);const chart=managementChartSource(i,r);if(chart)managementCharts.push(new Chart(canvas,chart));}
     section('Plano de ação — propostas para avaliação',e.actions.map(a=>`${a.ref} · ${a.title}. ${a.problem} ${a.tasks[0]??a.objective} Área sugerida: ${a.owner}. ${a.timeline} ${a.monitoring} Situação: ${a.status}.`));
     e.horizons.forEach(h=>section(h.days+' dias — '+h.title,h.lines));
     const context=ReportContent.v6Sections(r).find(s=>s.key==='context');if(context)section('Contexto informado pela gestão',context.blocks.flatMap(b=>[b.title+': '+b.lines.join(' ')]));
@@ -354,7 +356,10 @@ async function exportManagementReport(){
 }
 function managementChartImages(charts=managementReport?.indicators.map(i=>managementChartSource(i,managementReport,true))??[]){return charts.map(chart=>{
     const canvas=document.createElement('canvas');canvas.width=1400;canvas.height=500;
-    const renderer=new Chart(canvas,{type:'line',data:{labels:[...chart.data.labels],datasets:chart.data.datasets.map(d=>({...d,data:[...d.data],pointRadius:3,borderWidth:2}))},options:{responsive:false,animation:false,devicePixelRatio:2,plugins:{legend:{display:false},datalabels:{display:false}},scales:{x:{ticks:{color:'#334155',font:{size:28},maxTicksLimit:12,maxRotation:0}},y:{beginAtZero:true,ticks:{color:'#334155',font:{size:28}}}}}});
+    if(!chart)return null;
+    chart.options.responsive=false;
+    for(const axis of Object.values(chart.options.scales)){axis.ticks.font={size:14};axis.ticks.maxTicksLimit=10;if(axis.title)axis.title.font={size:14};}
+    const renderer=new Chart(canvas,chart);
     try {
         const image=document.createElement('canvas');image.width=canvas.width;image.height=canvas.height;
         const ctx=image.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,image.width,image.height);ctx.drawImage(canvas,0,0);

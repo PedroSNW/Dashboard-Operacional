@@ -36,7 +36,7 @@
     <link rel="stylesheet" href="workspace-ui.css?v=layout-2">
     <link rel="stylesheet" href="dashboard-layout.css?v=3">
     <link rel="stylesheet" href="onepage.css?v=3">
-    <link rel="stylesheet" href="workspace-experience.css?v=1">
+    <link rel="stylesheet" href="workspace-experience.css?v=graficos">
 </head>
 <body class="min-h-screen pb-12 flex flex-col bg-radial-glow antialiased selection:bg-amber-500 selection:text-slate-950">
     <script>document.body.classList.toggle('light-theme',document.documentElement.dataset.theme==='light');</script>
@@ -720,14 +720,17 @@
                     <div>
                         <label for="chartConfigType" class="block text-xs text-slate-400 mb-1">Tipo de Gráfico</label>
                         <select id="chartConfigType" class="w-full bg-[#070D1E] border border-slate-700 text-slate-100 text-xs rounded-xl p-2.5 focus:outline-none focus:border-amber-500">
-                            <option value="line">Linha</option>
-                            <option value="bar">Barra</option>
-                            <option value="horizontalBar">Barra horizontal</option>
-                            <option value="area">Área preenchida</option>
-                            <option value="doughnut">Rosca / Pizza</option>
-                            <option value="radar">Radar</option>
-                            <option value="polarArea">Polar</option>
+                            <option value="line">Linha · evolução</option>
+                            <option value="bar">Colunas · comparar competências</option>
+                            <option value="horizontalBar">Barras · comparar competências</option>
+                            <option value="rank">Barras · ranking da última competência</option>
+                            <option value="table">Tabela · valores exatos</option>
+                            <option value="doughnut">Rosca · percentual do total</option>
+                            <option value="area">Área · evolução de uma série</option>
+                            <option value="radar">Radar · perfil na última competência</option>
+                            <option value="polarArea">Polar · configuração legada</option>
                         </select>
+                        <p id="chartTypeGuide" class="dashboard-chart-caption"></p>
                     </div>
                     <div>
                         <label for="chartConfigSpan" class="block text-xs text-slate-400 mb-1">Largura no Dashboard</label>
@@ -747,14 +750,14 @@
                 </div>
 
                 <div>
-                    <label for="chartConfigInd1" class="block text-xs text-slate-400 mb-1">Indicador Principal (Eixo Y1)</label>
+                    <label for="chartConfigInd1" class="block text-xs text-slate-400 mb-1">Indicador principal</label>
                     <select id="chartConfigInd1" required class="w-full bg-[#070D1E] border border-slate-700 text-slate-100 text-xs rounded-xl p-2.5 focus:outline-none focus:border-amber-500">
                         <!-- Opções geradas via JS -->
                     </select>
                 </div>
 
                 <div>
-                    <label for="chartConfigInd2" class="block text-xs text-slate-400 mb-1">Segundo Indicador (Opcional - Comparativo/Eixo Y2)</label>
+                    <label for="chartConfigInd2" class="block text-xs text-slate-400 mb-1">Segundo indicador (opcional)</label>
                     <select id="chartConfigInd2" class="w-full bg-[#070D1E] border border-slate-700 text-slate-100 text-xs rounded-xl p-2.5 focus:outline-none focus:border-amber-500">
                         <option value="">Nenhum (Gráfico Único)</option>
                         <!-- Opções geradas via JS -->
@@ -762,21 +765,21 @@
                 </div>
 
                 <div>
-                    <label for="chartConfigInd3" class="block text-xs text-slate-400 mb-1">Terceiro Indicador (Opcional - Comparativo/Eixo Y3)</label>
+                    <label for="chartConfigInd3" class="block text-xs text-slate-400 mb-1">Terceiro indicador (opcional)</label>
                     <select id="chartConfigInd3" class="w-full bg-[#070D1E] border border-slate-700 text-slate-100 text-xs rounded-xl p-2.5 focus:outline-none focus:border-amber-500">
                         <option value="">Nenhum</option>
                     </select>
                 </div>
 
                 <div>
-                    <label for="chartConfigInd4" class="block text-xs text-slate-400 mb-1">Quarto Indicador (Opcional - Comparativo/Eixo Y4)</label>
+                    <label for="chartConfigInd4" class="block text-xs text-slate-400 mb-1">Quarto indicador (opcional)</label>
                     <select id="chartConfigInd4" class="w-full bg-[#070D1E] border border-slate-700 text-slate-100 text-xs rounded-xl p-2.5 focus:outline-none focus:border-amber-500">
                         <option value="">Nenhum</option>
                     </select>
                 </div>
 
-                <fieldset>
-                    <legend class="block text-xs text-slate-400 mb-2">Escala do eixo Y</legend>
+                <fieldset id="chartScaleFields">
+                    <legend class="block text-xs text-slate-400 mb-2">Escala dos valores</legend>
                     <div class="grid grid-cols-2 gap-2">
                         <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700 bg-[#070D1E] p-3 text-xs text-slate-300">
                             <input type="radio" name="chartAxisMode" value="single" checked class="accent-amber-500">
@@ -788,6 +791,11 @@
                         </label>
                     </div>
                 </fieldset>
+                <section aria-labelledby="chartPreviewLabel">
+                    <h3 id="chartPreviewLabel">Prévia no recorte atual</h3>
+                    <p id="chartConfigMessage" class="dashboard-chart-caption" role="status"></p>
+                    <div class="dashboard-chart-preview"><canvas id="chartConfigPreview"></canvas></div>
+                </section>
 
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
                     <button type="button" onclick="closeModal('modalChartConfig')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs px-4 py-2 rounded-xl">Cancelar</button>
@@ -840,21 +848,22 @@
 
     <!-- ================= SCRIPT & LÓGICA AUTOMÁTICA ================= -->
         <script src="pending-state.js?v=meta-zero"></script>
-        <script src="main.js?v=experiencia-2"></script>
-        <script src="dashboard-layout.js?v=4"></script>
+        <script src="dashboard-charts.js?v=1"></script>
+        <script src="main.js?v=graficos"></script>
+        <script src="dashboard-layout.js?v=graficos"></script>
         <script src="ai.js?v=1"></script>
         <script src="pdf-progress.js?v=3"></script>
         <script src="report-content.js?v=reuniao"></script>
         <script src="report-executive.js?v=reuniao"></script>
         <script src="report-evidence.js?v=reuniao"></script>
-        <script src="reports.js?v=reuniao"></script>
+        <script src="reports.js?v=graficos"></script>
     <script src="workspace-v3.js?v=settings-2"></script>
     <script src="motion-v3-1.js?v=legenda-graficos-1"></script>
     <script src="pending-changes.js?v=visual-4"></script>
     <script src="workspace-v3-2.js?v=experiencia"></script>
-        <script src="report-authoring.js?v=reuniao"></script>
+        <script src="report-authoring.js?v=graficos"></script>
         <script src="onepage-pptx.js?v=1"></script>
-        <script src="onepage.js?v=5"></script>
+        <script src="onepage.js?v=graficos"></script>
         <script src="workspace-experience.js?v=1"></script>
 </body>
 </html>

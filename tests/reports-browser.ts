@@ -48,7 +48,20 @@ addEventListener('load',async()=>{
         currentSession={access_token:'mock',user:{id:'reviewer',email:'teste@dgranel.com.br'}};
         window.__session=currentSession;
         document.body.classList.add('authenticated');
+        dashboards=[{id:'dashboard_main',name:'Painel de teste',widgets:getDefaultDashboardWidgets()}];
+        activeDashboardId=dashboards[0].id;
         confirmPersistedSnapshot(projectPersistedState(),smokeReport.snapshotUpdatedAt);
+        const sampleMonths=['Jan','Fev','Mar'];
+        const samples=[{indicador:'Resultado A',und:'Qtd',valores:[-2,null,0]},{indicador:'Resultado B',und:'Qtd',valores:[4,1,8]}];
+        const readSample=i=>({labels:sampleMonths,values:i.valores});
+        const ranked=DashboardCharts.build({type:'rank'},samples,sampleMonths,readSample);
+        assert(ranked.chart.data.datasets[0].data.join(',')==='8,0'&&ranked.table.rows[0][3]==='Sem dado','Ranking e ausência de dados distintos de zero');
+        const mixed=DashboardCharts.build({type:'horizontalBar'},[samples[0],{...samples[1],und:'R$'}],sampleMonths,readSample);
+        assert(mixed.chart.options.scales.x1.title.text==='Qtd'&&mixed.chart.options.scales.x2.title.text==='R$'&&
+            mixed.chart.options.plugins.tooltip.callbacks.label({parsed:{x:-2,y:1},dataset:{unit:'Qtd',label:'Resultado A'}}).includes('-2 Qtd'),
+            'Escalas mistas e tooltip horizontal');
+        assert(!DashboardCharts.build({type:'doughnut'},samples,sampleMonths,readSample).chart,'Rosca não pode dividir séries distintas');
+        assert(DashboardCharts.build({type:'doughnut'},[{...samples[0],und:'%'}],sampleMonths,readSample).chart.data.datasets[0].data.join(',')==='0,100','Complemento percentual válido');
         node('workspaceDataMenu').click();
         const dataDialog=node('workspaceDataDialog');
         assert(dataDialog.open&&node('workspaceDataState').textContent==='Base sincronizada'&&
@@ -334,6 +347,26 @@ addEventListener('load',async()=>{
                 assert(document.documentElement.scrollWidth<=innerWidth+2,'Rolagem horizontal em '+module+' no tema '+theme+' com '+innerWidth+' px');
             }
         }
+        switchTab('dashboard');
+        openChartModal();
+        const chartForm=node('chartConfigForm'), chartType=node('chartConfigType');
+        node('chartConfigInd1').value='0';
+        node('chartConfigInd2').value='1';
+        chartType.value='rank';
+        chartType.dispatchEvent(new Event('change',{bubbles:true}));
+        assert(!chartForm.querySelector('[type="submit"]').disabled&&node('chartTypeGuide').textContent.includes('Ordene'),'Prévia de criação do ranking');
+        node('chartConfigInd2').value='0';
+        node('chartConfigInd2').dispatchEvent(new Event('change',{bubbles:true}));
+        assert(chartForm.querySelector('[type="submit"]').disabled&&node('chartConfigMessage').textContent.includes('uma vez'),'Seleção duplicada no criador');
+        const beforeCharts=[...customCharts], board=getActiveDashboard(), beforeWidgets=[...board.widgets];
+        node('chartConfigInd2').value='1';
+        node('chartConfigTitle').value='Ranking de teste';
+        saveCustomChart({preventDefault(){}});
+        assert(customCharts.at(-1)?.type==='rank'&&node('modalChartConfig').classList.contains('hidden'),'Salvar ranking no painel');
+        customCharts=beforeCharts;
+        board.widgets=beforeWidgets;
+        refreshPendingState();
+        renderDynamicCharts();
         document.body.classList.remove('developer-mode');
         assert(!hasUnsavedChanges&&!window.__errors.length,window.__errors.join('; ')||'IA alterou o dashboard');
         if(location.hash==='#visual'){
