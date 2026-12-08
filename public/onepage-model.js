@@ -265,33 +265,102 @@
         if (page.programLogo) items.push({kind:'image',x:width-405,y:19,w:143,h:73,role:'program',src:page.programLogo,backdrop:true});
 
         const bodyY = 139, footerY = 921, bodyH = footerY-bodyY-gap;
-        const leftW = scene.charts.length ? Math.round((available-gap)*0.32) : available;
         const shown = rows.slice(0,12);
+        // Reserve more room for a dense KPI grid, while keeping the slide horizontal.
+        const dense = shown.length >= 7;
+        const leftW = scene.charts.length ? Math.round((available-gap)*(dense ? 0.40 : 0.34)) : available;
         const cols = shown.length === 1 ? 1 : scene.charts.length ? 2 : shown.length > 8 ? 4 : shown.length > 4 ? 3 : 2;
         const rowCount = Math.max(1,Math.ceil(shown.length/cols));
-        const tileW = Math.min(440,(leftW-(cols-1)*12)/cols);
-        const tileH = Math.min(176,(bodyH-(rowCount-1)*12)/rowCount);
-        const many = rowCount >= 5;
+        const tileW = Math.min(560,(leftW-(cols-1)*12)/cols);
+        const tileH = Math.min(210,(bodyH-(rowCount-1)*12)/rowCount);
+
+        // One shared, measured layout for HTML, PDF and editable PPTX. Numeric
+        // strings are indivisible: never abbreviate, clip or round to make them fit.
+        function cardWrap(copy, maxWidth, size, bold = false) {
+            if (!copy) return [];
+            const lines = [];
+            let line = '';
+            for (const word of copy.split(/\s+/u)) {
+                if (measure(word,size,font,bold) > maxWidth) return null;
+                const next = line ? line+' '+word : word;
+                if (measure(next,size,font,bold) <= maxWidth) line = next;
+                else {lines.push(line);line = word;}
+            }
+            if (line) lines.push(line);
+            return lines;
+        }
+        function cardPart(copy, maxWidth, size, bold, maxLines) {
+            const lines = cardWrap(copy,maxWidth,size,bold);
+            if (!lines || lines.length > maxLines) return null;
+            return {copy,lines,size,bold,height:lines.length*size*1.22};
+        }
+        function fitCard(row, inner, height) {
+            const name = row.title || compactTitle(row.name);
+            const f = row.format;
+            const fullValue = row.current.formatted;
+            const hasSeparateUnit = !row.current.missing && f.unit && !['Qtd','%','R$'].includes(f.unit);
+            const baseValue = hasSeparateUnit ? valueText(row.current.raw,f,false) : fullValue;
+            const meta = [];
+            if (row.showTarget) meta.push(row.target !== null ? 'Meta: '+valueText(row.target,f,!hasSeparateUnit) : row.rawTarget === 0 ? 'Meta zero a confirmar' : 'Sem meta cadastrada');
+            if (row.showComparison && row.delta !== null) {
+                const delta = row.delta === 0 ? 'Estável' : (row.delta > 0 ? '+' : '')+valueText(row.delta,f,!hasSeparateUnit && f.unit !== '%')+(f.unit === '%' ? ' p.p.' : '');
+                meta.push('Vs. anterior: '+delta);
+            }
+            if (row.current.index !== pagePoints.at(-1)?.index) meta.push(row.current.label);
+            // Extra width reserve compensates for Office/browser text metric differences.
+            const maxW = (inner-5)*0.94;
+            const compact = height < 145;
+            for (const shortenName of [false,true]) {
+                for (let valueSize = compact ? 34 : 44; valueSize >= 18; valueSize--) {
+                    for (let labelSize = compact ? 19 : 22; labelSize >= 14; labelSize--) {
+                        let label = cardPart(name,maxW,labelSize,true,compact ? 2 : 3);
+                        if (!label && shortenName) {
+                            // Only the descriptive name may be shortened, never data.
+                            const chars = Array.from(name);
+                            while (chars.length && !label) {
+                                chars.pop();
+                                label = cardPart(chars.join('').trimEnd()+'…',maxW,labelSize,true,compact ? 2 : 3);
+                            }
+                            if (label) label.copy = name;
+                        }
+                        if (!label) continue;
+                        for (const separate of hasSeparateUnit ? [false,true] : [false]) {
+                            const value = cardPart(separate ? baseValue : fullValue,maxW,valueSize,true,1);
+                            if (!value) continue;
+                            for (let detailSize = compact ? 16 : 18; detailSize >= 13; detailSize--) {
+                                const unit = separate ? cardPart(f.unit,maxW,detailSize,false,2) : null;
+                                if (separate && !unit) continue;
+                                const details = meta.length ? cardPart(meta.join(' · '),maxW,detailSize,false,compact ? 3 : 4) : null;
+                                if (meta.length && !details) continue;
+                                const parts = [label,value,unit,details].filter(Boolean);
+                                const spacing = compact ? 2 : 4;
+                                if (parts.reduce((sum,p)=>sum+p.height,0)+spacing*(parts.length-1) <= height) return {label,value,unit,details,spacing};
+                            }
+                        }
+                    }
+                }
+            }
+            return null;
+        }
         shown.forEach((row,index) => {
             const x = margin + (tileW+12)*(index%cols);
             const y = bodyY + (tileH+12)*Math.floor(index/cols);
-            const pad = 13, inner = tileW-pad*2, color = palette[row.status];
+            const pad = tileH < 145 ? 10 : 14, vertical = tileH < 145 ? 5 : 10;
+            const inner = tileW-pad*2, color = palette[row.status];
             rect(x,y,tileW,tileH,palette.panel,palette.border);
             rect(x,y,5,tileH,row.status === 'muted' ? palette.border : color);
-            const name = row.title || compactTitle(row.name);
-            text(name,x+pad,y+7,inner,46,19,{bold:true,lines:2});
-            const meta = [];
-            if (row.showTarget) meta.push(row.targetText ? 'Meta '+row.targetText : row.rawTarget === 0 ? 'Meta zero a confirmar' : 'Sem meta cadastrada');
-            if (row.showComparison && signedDelta(row)) meta.push('Anterior '+signedDelta(row));
-            const datesDiffer = row.current.index !== pagePoints.at(-1)?.index;
-            if (datesDiffer) meta.push(row.current.label);
-            const size = many ? 31 : 42;
-            const showValue = row.current.formatted;
-            const valueSize = Math.min(size,Math.floor(size*(inner-6)/Math.max(1,measure(showValue,size,font,true))));
-            text(showValue,x+pad,y+(many ? 48 : 53),inner,48,Math.max(23,valueSize),
-                {bold:true,color,guard:'Há um valor de indicador longo demais para o espaço disponível.'});
-            text(meta.join(' · '),x+pad,y+(many ? 83 : 104),inner,many ? 34 : 48,15,
-                {lines:2,color:palette.muted,guard:'Há detalhes de indicador longos demais para os cards. Reduza a seleção ou desative detalhes opcionais.'});
+            const fitted = fitCard(row,inner,tileH-vertical*2);
+            if (!fitted) {
+                issues.push('O indicador “'+(row.title || compactTitle(row.name))+'” não cabe com todos os detalhes. Use 16:9, reduza os detalhes opcionais ou separe o recorte.');
+                text('Revise o espaço deste indicador',x+pad,y+vertical,inner,tileH-vertical*2,16,{lines:3,color:palette.bad});
+                return;
+            }
+            let cursor = y+vertical;
+            for (const [part,ink] of [[fitted.label,palette.ink],[fitted.value,color],[fitted.unit,palette.muted],[fitted.details,palette.muted]]) {
+                if (!part) continue;
+                items.push({kind:'text',x:x+pad,y:cursor,w:inner,h:part.height,size:part.size,color:ink,bold:part.bold,full:part.copy,text:part.lines.join('\n')});
+                cursor += part.height+fitted.spacing;
+            }
         });
         if (!shown.length) text('Adicione indicadores ou gráficos para montar o relatório.',margin,185,available,60,30,{color:palette.muted});
 
