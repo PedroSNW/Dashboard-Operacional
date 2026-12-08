@@ -1,0 +1,12 @@
+DASHBOARD D'GRANEL — Correção da exportação One Page (08/12/2026)
+
+1. Faça backup dos arquivos atuais.
+2. Copie index.html, onepage.js, onepage.css e onepage-pptx.js para a mesma pasta pública que contém os arquivos originais (normalmente public/).
+3. Copie os arquivos de vendor/ para a pasta vendor/ existente. NÃO apague o conteúdo existente, especialmente pptxgenjs-4.0.1.bundle.js e as bibliotecas de PDF.
+4. Publique pelo fluxo habitual do projeto e recarregue com Ctrl+F5.
+5. Abra uma One Page e clique em PowerPoint editável. Se o download automático não iniciar, clique no link abaixo dos botões.
+6. Caso o relatório tenha problemas de layout, a mensagem informa o motivo; ajuste os campos indicados e tente de novo.
+
+A versão principal continua PptxGenJS 4.0.1. A cópia local 4.0.0 é usada somente se a principal falhar. JSZip 3.10.1 é carregado separadamente apenas se não estiver disponível.
+
+Testes: sintaxe JS; nove tipos de gráficos gerados em Chromium com 4.0.0; clique/download dos dois modos em interface isolada com dados e logos simulados (raster simulado no teste de botão); validação de título, botões e estrutura XML, valores 74.03, 0, null e 45.08 no gráfico e planilha incorporada. Não foi testado o projeto completo publicado nem o Microsoft PowerPoint Desktop, e o bundle 4.0.1 original não foi enviado.

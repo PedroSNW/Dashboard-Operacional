@@ -6,7 +6,7 @@
     const blankSource = {months:[], items:[], version:null};
     const unset = '';
     let owner, page, selected, source = blankSource, frame, deleteId, aiDraft, exportJob;
-    let zoom = 1, presentationZoom = 1;
+    let zoom = 1, presentationZoom = 1, exportUrl;
     let pages = new Map(), storageError = false;
 
     function node(tag, text, className) {
@@ -74,6 +74,7 @@
     }
 
     function persist() {
+        if (exportUrl) {clearExportDownload();exportStatus('A página foi alterada. Exporte novamente para obter a versão atual.');}
         page.updated = Date.now();
         pages.set(page.id, page);
         try {
@@ -94,7 +95,8 @@
     function blockTitle(block) { return block.title.trim() || source.items.find(i => i.key === block.indicator)?.name || types[block.type]; }
     function selectPage(next) {
         page = next;
-        $('opExportStatus').textContent = '';
+        clearExportDownload();
+        exportStatus('');
         selected = page.blocks[0]?.id;
         renderEditor();
         schedulePreview();
@@ -357,29 +359,67 @@
         });
     }
 
+    function exportStatus(message, state = '') {
+        const status = $('opExportStatus');
+        if (!status) return;
+        status.textContent = message;
+        status.dataset.state = state;
+    }
+
+    function clearExportDownload() {
+        const link = $('opExportDownload');
+        if (link) { link.hidden = true; link.removeAttribute('href'); }
+        if (exportUrl) { URL.revokeObjectURL(exportUrl); exportUrl = null; }
+    }
+
+    function downloadExport(blob, filename) {
+        if (!(blob instanceof Blob) || !blob.size) throw Error('O exportador retornou um arquivo vazio ou inválido.');
+        clearExportDownload();
+        const link = $('opExportDownload');
+        if (!link) throw Error('Controle de download indisponível. Atualize o site (Ctrl + F5).');
+        exportUrl = URL.createObjectURL(blob);
+        link.href = exportUrl;
+        link.download = filename;
+        link.hidden = false;
+        // Keep a user-clickable link in case the browser blocks an automatic download.
+        link.click();
+    }
+
     async function exportReport(mode) {
-        if (!page?.blocks.length || exportJob || owner !== currentSession?.user?.id) return;
-        const model = scene();
-        if (model.issues.length) {
-            $('opExportStatus').textContent = model.issues.join(' ');
-            return;
-        }
-        const job = {owner,version:source.version};
+        if (exportJob || owner !== currentSession?.user?.id) return;
+        if (!page?.blocks.length) { exportStatus('Adicione pelo menos um bloco antes de exportar.', 'error'); return; }
+        clearExportDownload();
+        const job = {owner,version:source.version,pageId:page.id,updated:page.updated};
         exportJob = job;
-        const slug = title(page).normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,72);
         const pdf = mode === 'pdf', fidelity = mode === 'fidelity';
-        $('opExportStatus').textContent = pdf ? 'Gerando PDF…' : 'Gerando PowerPoint…';
-        syncButtons();
+        let stage = 'validação da página';
         try {
+            exportStatus(pdf ? 'Preparando PDF…' : 'Preparando PowerPoint…', 'busy');
+            syncButtons();
+            const model = scene();
+            if (model.issues.length) {
+                exportStatus('Exportação bloqueada: ' + model.issues.join(' '), 'error');
+                return;
+            }
+            stage = pdf ? 'geração do PDF' : 'geração do PowerPoint';
+            const slug = title(page).normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,72);
+            exportStatus(pdf ? 'Gerando PDF…' : 'Gerando PowerPoint…', 'busy');
             const blob = pdf ? await OnePageRender.pdf(model) : await OnePagePptx.build(model,fidelity);
             if (exportJob !== job || job.owner !== currentSession?.user?.id) return;
             if (source.version !== job.version || (job.version && pendingTracker.version !== job.version)) {
                 throw Error('A base foi atualizada durante a exportação. Gere o arquivo novamente.');
             }
-            reportDownloadBlob(blob,(slug || 'OnePage')+(pdf ? '.pdf' : fidelity ? '-fidelidade.pptx' : '.pptx'));
-            $('opExportStatus').textContent = 'Download iniciado.';
+            if (page?.id !== job.pageId || page.updated !== job.updated) {
+                throw Error('A One Page foi alterada durante a exportação. Gere o arquivo novamente.');
+            }
+            stage = 'download';
+            downloadExport(blob,(slug || 'OnePage')+(pdf ? '.pdf' : fidelity ? '-fidelidade.pptx' : '.pptx'));
+            exportStatus('Arquivo gerado. Se o download não iniciar, use o link abaixo.', 'success');
         } catch (error) {
-            if (exportJob === job) $('opExportStatus').textContent = error.message || 'Não foi possível gerar o arquivo.';
+            if (exportJob === job) {
+                console.error('[OnePage] Falha na ' + stage, error);
+                exportStatus('Falha na ' + stage + ': ' + (error?.message || String(error)), 'error');
+            }
         } finally {
             if (exportJob === job) {exportJob = null;syncButtons();}
         }
@@ -472,7 +512,12 @@
         if (!$('view-onepage') || $('view-onepage').classList.contains('hidden')) return;
         const user = currentSession?.user?.id;
         if (!user) return;
+        const previousVersion = source.version;
         source = readSource();
+        if (exportUrl && (previousVersion !== source.version || owner !== user)) {
+            clearExportDownload();
+            exportStatus('A base mudou. Exporte novamente para obter a versão atual.');
+        }
         if (owner !== user) {
             owner = user;
             pages = new Map();
@@ -485,6 +530,8 @@
     }
 
     function reset() {
+        clearExportDownload();
+        exportStatus('');
         owner = page = selected = deleteId = aiDraft = null;
         source = blankSource;
         pages.clear();

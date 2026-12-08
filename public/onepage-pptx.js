@@ -1,19 +1,44 @@
 (() => {
     let library;
-    function load() {
-        if (window.PptxGenJS) return Promise.resolve();
-        if (!library) library = new Promise((resolve,reject) => {
+    function loadScript(src, ready) {
+        if (ready()) return Promise.resolve();
+        return new Promise((resolve,reject) => {
             const script = document.createElement('script');
-            script.src = 'vendor/pptxgenjs-4.0.1.bundle.js';
-            script.onload = () => window.PptxGenJS ? resolve() : reject(Error('Biblioteca PowerPoint indisponível.'));
-            script.onerror = () => {script.remove();reject(Error('Não foi possível carregar o exportador PowerPoint.'));};
+            let done = false;
+            const finish = error => {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                script.onload = script.onerror = null;
+                if (error) {script.remove();reject(error);} else resolve();
+            };
+            const timer = setTimeout(() => finish(Error('Tempo excedido ao carregar '+src)),15000);
+            script.src = src;
+            script.onload = () => finish(ready() ? null : Error('Biblioteca incompatível: '+src));
+            script.onerror = () => finish(Error('Não foi possível carregar '+src));
             document.head.append(script);
-        }).catch(error => {library = null;throw error;});
+        });
+    }
+    function load() {
+        const pptxReady = () => typeof window.PptxGenJS === 'function';
+        const zipReady = () => typeof window.JSZip?.loadAsync === 'function';
+        if (pptxReady() && zipReady()) return Promise.resolve();
+        if (!library) library = (async () => {
+            try {
+                await loadScript('vendor/pptxgenjs-4.0.1.bundle.js',pptxReady);
+            } catch (firstError) {
+                console.warn('[OnePage] PptxGenJS 4.0.1 indisponível; tentando cópia local 4.0.0.',firstError);
+                await loadScript('vendor/pptxgenjs-4.0.0.bundle.js',pptxReady);
+            }
+            if (!zipReady()) await loadScript('vendor/jszip-3.10.1.min.js',zipReady);
+        })().catch(error => {library = null;throw error;});
         return library;
     }
 
     async function readXml(zip,path) {
-        const doc = new DOMParser().parseFromString(await zip.file(path).async('string'),'application/xml');
+        const part = zip.file(path);
+        if (!part) throw Error('Parte do arquivo PowerPoint ausente: '+path);
+        const doc = new DOMParser().parseFromString(await part.async('string'),'application/xml');
         if (doc.getElementsByTagName('parsererror').length) throw Error('O PowerPoint gerado contém uma parte XML inválida.');
         return doc;
     }
@@ -121,9 +146,13 @@
             }
             zip.file(path,new XMLSerializer().serializeToString(xml));
             const relPath = 'ppt/charts/_rels/chart'+chartId+'.xml.rels';
-            const rel = await zip.file(relPath).async('string');
-            const workbookPath = 'ppt/embeddings/'+rel.match(/Target="\.\.\/embeddings\/([^"]+\.xlsx)"/)[1];
-            zip.file(workbookPath,await formatWorkbook(await zip.file(workbookPath).async('arraybuffer'),model.format,cells));
+            const rel = await readXml(zip,relPath);
+            const workbookRel = Array.from(rel.documentElement.children).find(el => el.getAttribute('Type')?.endsWith('/package'));
+            const target = workbookRel?.getAttribute('Target');
+            const workbookPath = target ? new URL(target,'https://package.invalid/ppt/charts/chart'+chartId+'.xml').pathname.slice(1) : '';
+            const embedded = zip.file(workbookPath);
+            if (!workbookPath.startsWith('ppt/embeddings/') || !embedded) throw Error('Planilha incorporada ausente no gráfico '+chartId+'.');
+            zip.file(workbookPath,await formatWorkbook(await embedded.async('arraybuffer'),model.format,cells));
         }
         return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
     }
@@ -255,7 +284,9 @@
             }
         }
         const charts = fidelity ? [] : scene.items.filter(i => i.kind === 'chart').map(i => i.chart);
-        return compatiblePowerPoint(await pptx.write({outputType:'arraybuffer'}),charts);
+        const file = await pptx.write({outputType:'arraybuffer'});
+        try {return await compatiblePowerPoint(file,charts);}
+        catch (error) {throw Error('Falha ao validar a estrutura do PPTX: '+(error?.message || String(error)),{cause:error});}
     }
     window.OnePagePptx = {build};
 })();

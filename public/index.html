@@ -35,7 +35,7 @@
         <link rel="stylesheet" href="report-authoring.css?v=analysis">
     <link rel="stylesheet" href="workspace-ui.css?v=layout-2">
     <link rel="stylesheet" href="dashboard-layout.css?v=3">
-    <link rel="stylesheet" href="onepage.css?v=executivo">
+    <link rel="stylesheet" href="onepage.css?v=export-fix-20261208">
     <link rel="stylesheet" href="workspace-experience.css?v=graficos">
 </head>
 <body class="min-h-screen pb-12 flex flex-col bg-radial-glow antialiased selection:bg-amber-500 selection:text-slate-950">
@@ -441,7 +441,6 @@
                 <div>
                     <h2 id="onePageTitle">OnePage</h2>
                     <p id="opStatus" role="status"></p>
-                    <p id="opExportStatus" class="op-field-hint" role="status"></p>
                 </div>
                 <div class="op-toolbar-actions">
                     <button type="button" id="opAiOpen">Montar com IA</button>
@@ -452,6 +451,10 @@
                     <p id="opFidelityHint" class="op-field-hint">Em imagem, a prévia é preservada e o conteúdo é editado como uma única imagem.</p>
                 </div>
             </section>
+            <div class="op-export-feedback" id="opExportFeedback">
+                <p id="opExportStatus" class="op-field-hint" role="status" aria-live="polite" aria-atomic="true"></p>
+                <a id="opExportDownload" hidden download>Baixar arquivo gerado novamente</a>
+            </div>
             <div class="op-workspace">
                 <div class="op-editor">
                     <section class="op-panel" aria-labelledby="opDocumentTitle">
@@ -884,8 +887,8 @@
         <script src="report-authoring.js?v=graficos"></script>
         <script src="onepage-model.js?v=executivo"></script>
         <script src="onepage-render.js?v=executivo"></script>
-        <script src="onepage-pptx.js?v=reutilizar-slide"></script>
-        <script src="onepage.js?v=executivo"></script>
+        <script src="onepage-pptx.js?v=export-fix-20261208"></script>
+        <script src="onepage.js?v=export-fix-20261208"></script>
         <script src="workspace-experience.js?v=1"></script>
 </body>
 </html>

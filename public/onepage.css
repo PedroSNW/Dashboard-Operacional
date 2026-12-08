@@ -255,3 +255,22 @@
     .op-toolbar-actions { justify-content: flex-start; }
     #opFidelityHint { text-align: left; }
 }
+
+
+/* Export status must not take space in the toolbar flex row. */
+#view-onepage .op-toolbar > div { min-width: 0; }
+#view-onepage .op-toolbar-actions { min-width: 0; }
+#view-onepage .op-export-feedback {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    min-height: 44px;
+    margin: -12px 0 12px;
+    min-width: 0;
+    max-width: 100%;
+}
+#view-onepage #opExportStatus { margin: 0; overflow-wrap: anywhere; }
+#view-onepage #opExportStatus[data-state="error"] { color: var(--ds-error, #b42318); font-weight: 600; }
+#view-onepage #opExportStatus[data-state="success"] { color: var(--ds-success, #176445); }
+#view-onepage #opExportDownload { color: var(--ds-brand, #18558b); text-decoration: underline; font-size: 12px; justify-self: start; }
+#view-onepage #opExportDownload[hidden] { display: none !important; }
