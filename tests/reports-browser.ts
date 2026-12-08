@@ -269,15 +269,22 @@ addEventListener('load',async()=>{
             const zip=await JSZip.loadAsync(await file.arrayBuffer());
             const slide=await zip.file('ppt/slides/slide1.xml').async('string');
             const presentation=await zip.file('ppt/presentation.xml').async('string');
+            const slideRels=await zip.file('ppt/slides/_rels/slide1.xml.rels').async('string');
+            const presentationRels=await zip.file('ppt/_rels/presentation.xml.rels').async('string');
+            const contentTypes=await zip.file('[Content_Types].xml').async('string');
             const objectIds=[...slide.matchAll(/<p:cNvPr id="(\\d+)"/g)].map(match=>match[1]);
             const charts=Object.keys(zip.files).filter(path=>/^ppt\\/charts\\/chart\\d+.xml$/.test(path));
             const workbooks=Object.keys(zip.files).filter(path=>/^ppt\\/embeddings\\/.*\\.xlsx$/.test(path));
             assert(objectIds.length===new Set(objectIds).size&&presentation.includes('cx="12192000" cy="6858000"'),'IDs ou tamanho do slide');
             assert(!zip.file('ppt/slides/slide2.xml'),'One Page com mais de um slide');
+            assert(!Object.keys(zip.files).some(path=>path.startsWith('ppt/notes'))&&
+                ![presentation,slideRels,presentationRels,contentTypes].some(xml=>/notesSlide|notesMaster/.test(xml)),
+                'O PPTX carrega vínculos de anotações que podem interferir na reutilização.');
             if(mode==='fidelity')assert(!charts.length&&!workbooks.length&&slide.includes('<p:pic>')&&!slide.includes('<a:t>'),'PowerPoint em imagem');
             else {
                 assert(slide.includes('<p:pic>')&&slide.includes('<a:t>')&&slide.includes('typeface="Arial"'),'Textos nativos ou logotipo ausentes');
                 assert(charts.length===1&&workbooks.length===1,'Gráfico sem planilha editável');
+                assert(slideRels.includes('Target="../'+charts[0].slice(4)+'"'),'Vínculo do gráfico fora do slide');
                 const workbook=await JSZip.loadAsync(await zip.file(workbooks[0]).async('arraybuffer'));
                 const worksheet=await workbook.file('xl/worksheets/sheet1.xml').async('string');
                 assert(worksheet.includes('<v>'+smokeReport.indicators[0].valores.at(-1)+'</v>'),'Valor original ausente da planilha');
@@ -287,20 +294,26 @@ addEventListener('load',async()=>{
         await outputPptx('editable');
         await outputPptx('fidelity');
         const raw = [0,null,74.03,1220];
-        const native = OnePageModel.build({title:'Teste do gráfico combinado',blocks:[
+        const native = OnePageModel.build({title:'Frota & Segurança'+String.fromCharCode(1),blocks:[
             {type:'chart',chart:'combo',indicator:'raw',target:true},
             {type:'chart',chart:'line',indicator:'fraction'},
         ]},{months:['Jan','Fev','Mar','Abr'],items:[
-            {key:'raw',name:'Ocorrências',unit:'Qtd',meta:1000,values:raw},
+            {key:'raw',name:'Ocorrências'+String.fromCharCode(11)+' da frota 🚚',unit:'Qtd',meta:1000,values:raw},
             {key:'fraction',name:'Taxa',unit:'%',percentScale:'fraction',values:[0.4508,null,0,0.5]},
         ]},OnePageRender.measure);
         const nativeZip=await JSZip.loadAsync(await (await OnePagePptx.build(native)).arrayBuffer());
         const nativeCharts=Object.keys(nativeZip.files).filter(path=>path.startsWith('ppt/charts/chart')&&path.endsWith('.xml'));
         const nativeBooks=Object.keys(nativeZip.files).filter(path=>path.endsWith('.xlsx'));
         assert(nativeCharts.length===2&&nativeBooks.length===2,'Exportações consecutivas sem gráficos ou planilhas');
+        for (const path of ['docProps/core.xml','ppt/slides/slide1.xml',...nativeCharts]) {
+            const doc=new DOMParser().parseFromString(await nativeZip.file(path).async('string'),'application/xml');
+            assert(!doc.querySelector('parsererror'),'Parte XML inválida com texto colado: '+path);
+        }
         const [comboBook,fractionBook]=await Promise.all(nativeBooks.map(async path=>{
             const xlsx=await JSZip.loadAsync(await nativeZip.file(path).async('arraybuffer'));
             const sheet=await xlsx.file('xl/worksheets/sheet1.xml').async('string');
+            const names=await xlsx.file('xl/sharedStrings.xml').async('string');
+            assert(!new DOMParser().parseFromString(names,'application/xml').querySelector('parsererror'),'Nomes dos indicadores invalidaram a planilha');
             return new DOMParser().parseFromString(sheet,'application/xml');
         }));
         const cell=(book,addr)=>book.querySelector('c[r="'+addr+'"] v')?.textContent??null;

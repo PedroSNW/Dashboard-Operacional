@@ -12,18 +12,52 @@
         return library;
     }
 
+    async function readXml(zip,path) {
+        const doc = new DOMParser().parseFromString(await zip.file(path).async('string'),'application/xml');
+        if (doc.getElementsByTagName('parsererror').length) throw Error('O PowerPoint gerado contém uma parte XML inválida.');
+        return doc;
+    }
+
+    async function rewriteXml(zip,path,transform) {
+        const doc = await readXml(zip,path);
+        transform(doc.documentElement);
+        zip.file(path,new XMLSerializer().serializeToString(doc));
+    }
+
+    async function normalizeSlidePackage(zip) {
+        const isNotes = path => /^\/?ppt\/notes(?:Masters|Slides)\//.test(path);
+        // One Page slides have no speaker notes. Remove the complete notes graph so
+        // PowerPoint can copy the slide into a destination with its own notes master.
+        await rewriteXml(zip,'ppt/presentation.xml',root => {
+            Array.from(root.children).find(el => el.localName === 'notesMasterIdLst')?.remove();
+        });
+        await rewriteXml(zip,'ppt/_rels/presentation.xml.rels',root => {
+            Array.from(root.children).filter(el => el.getAttribute('Type')?.endsWith('/notesMaster')).forEach(el => el.remove());
+        });
+        await rewriteXml(zip,'ppt/slides/_rels/slide1.xml.rels',root => {
+            for (const rel of Array.from(root.children)) {
+                const type = rel.getAttribute('Type');
+                if (type?.endsWith('/notesSlide')) rel.remove();
+                else if (type?.endsWith('/chart')) {
+                    const target = rel.getAttribute('Target');
+                    if (target?.startsWith('/ppt/charts/')) rel.setAttribute('Target','..'+target.slice('/ppt'.length));
+                }
+            }
+        });
+        await rewriteXml(zip,'[Content_Types].xml',root => {
+            Array.from(root.children).filter(el => isNotes(el.getAttribute('PartName') ?? '')).forEach(el => el.remove());
+        });
+        Object.keys(zip.files).filter(isNotes).forEach(path => zip.remove(path));
+    }
+
     async function compatiblePowerPoint(file, models) {
-        // PptxGenJS 4.0.1 emits independent table IDs and some out-of-order chart elements.
+        // PptxGenJS 4.0.1 emits independent object IDs and some out-of-order chart elements.
         const zip = await window.JSZip.loadAsync(file);
         const slidePath = 'ppt/slides/slide1.xml';
         const slide = await zip.file(slidePath).async('string');
         let id = 0;
         zip.file(slidePath,slide.replace(/(<p:cNvPr id=")\d+"/g,(_match,prefix)=>prefix+(++id)+'"'));
-        const rootPath = 'ppt/presentation.xml';
-        const presentation = await zip.file(rootPath).async('string');
-        // The OnePage has no speaker notes. Drop the optional master declaration
-        // because reordering it to match the schema triggers repair in desktop PowerPoint.
-        zip.file(rootPath,presentation.replace(/<p:notesMasterIdLst>[\s\S]*?<\/p:notesMasterIdLst>/,''));
+        await normalizeSlidePackage(zip);
         const namespace = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
         const chartIds = Object.keys(zip.files).flatMap(path => {
             const match = path.match(/^ppt\/charts\/chart(\d+)\.xml$/);
@@ -33,7 +67,7 @@
         for (const [index, model] of models.entries()) {
             const chartId = chartIds[index];
             const path = 'ppt/charts/chart'+chartId+'.xml';
-            const xml = new DOMParser().parseFromString(await zip.file(path).async('string'),'application/xml');
+            const xml = await readXml(zip,path);
             const format = window.OnePageModel.officeFormat(model.format);
             const cells = new Map();
             for (const series of xml.getElementsByTagNameNS(namespace,'ser')) {
@@ -122,6 +156,9 @@
     }
 
     const hex = value => value.slice(1);
+    // Dashboard fields can contain control characters pasted from a spreadsheet.
+    const xmlText = value => String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/gu,' ');
+
     async function imageData(item) {
         const render = window.OnePageRender;
         const image = await render.loadImage(item.src || render.brand);
@@ -155,7 +192,7 @@
             showMarker:false,
             ...(chart.axis ? {valAxisMinVal:chart.axis.minimum,valAxisMaxVal:chart.axis.maximum,valAxisMajorUnit:chart.axis.spacing} : {}),
         };
-        const data = s => ({name:s.name,labels:[...chart.labels],values:[...s.values]});
+        const data = s => ({name:xmlText(s.name),labels:chart.labels.map(xmlText),values:[...s.values]});
         if (chart.type === 'donut') {
             slide.addChart(pptx.ChartType.doughnut,chart.series.map(data),{...common,holeSize:62,firstSliceAng:0});
             return;
@@ -190,7 +227,7 @@
             pptx.layout = 'ONEPAGE';
         }
         pptx.author = 'Dashboard D’Granel';
-        pptx.title = scene.title;
+        pptx.title = xmlText(scene.title);
         pptx.lang = 'pt-BR';
         pptx.theme = {headFontFace:scene.font,bodyFontFace:scene.font,lang:'pt-BR'};
         const slide = pptx.addSlide();
@@ -199,14 +236,14 @@
         const bounds = ({x,y,w,h}) => ({x:x*scale,y:y*scale,w:w*scale,h:h*scale});
         if (fidelity) {
             const canvas = await window.OnePageRender.raster(scene);
-            slide.addImage({data:canvas.toDataURL('image/png'),x:0,y:0,w:inches,h:heightInches,altText:scene.title});
+            slide.addImage({data:canvas.toDataURL('image/png'),x:0,y:0,w:inches,h:heightInches,altText:xmlText(scene.title)});
         } else {
             for (const item of scene.items) {
                 const box = bounds(item);
                 if (item.kind === 'rect') slide.addShape(pptx.ShapeType.rect,{
                     ...box,fill:{color:hex(item.fill)},line:item.stroke ? {color:hex(item.stroke),width:0.5} : {transparency:100},
                 });
-                else if (item.kind === 'text') slide.addText(item.text,{
+                else if (item.kind === 'text') slide.addText(xmlText(item.text),{
                     ...box,fontFace:scene.font,fontSize:toPoint(item.size),bold:Boolean(item.bold),color:hex(item.color),
                     margin:0,valign:'top',wrap:false,lang:'pt-BR',
                 });
