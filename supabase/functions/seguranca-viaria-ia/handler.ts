@@ -89,7 +89,7 @@ export function createHandler(env = Deno.env.get, fetcher: typeof fetch = fetch)
             try { report = buildReport(remote.data, body.selection, remote.updated_at, body.managementContext ?? null); }
             catch { throw new ApiError(422, 'invalid_selection', 'Confira o recorte e o contexto gerencial.'); }
             if (body.action === 'onepage') return json({ success: true, snapshotUpdatedAt: remote.updated_at,
-                composition: await generateOnePage(report, body.orientation, complete) });
+                composition: await generateOnePage(report, complete) });
             const identity = JSON.stringify([remote.updated_at, report.type, report.sector, report.competencias, report.indicators, report.managementContext]);
             const basis = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity))),
                 byte => byte.toString(16).padStart(2, '0')).join('');

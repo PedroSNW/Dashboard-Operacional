@@ -1,19 +1,12 @@
 (() => {
     const $ = id => document.getElementById(id);
-    const types = {kpi:'Indicador', chart:'Gráfico', table:'Tabela', note:'Balão', text:'Texto'};
-    const colors = {blue:'#174D92', teal:'#067064', amber:'#825008', rose:'#9C3151'};
-    const landscapeColors = {blue:'#F4CF83', teal:'#76E2D0', amber:'#FFC27B', rose:'#FFAAC4'};
-    const orientations = {
-        portrait:{label:'Vertical', width:760, height:1030},
-        landscape:{label:'Horizontal', width:1100, height:702},
-    };
+    const types = {kpi:'Indicador', chart:'Gráfico', table:'Grade de indicadores', note:'Ponto de atenção', text:'Ação'};
+    const {formats,fonts,chartTypes} = OnePageModel;
     const aiIndicatorLimit = 12;
-    const monthNames = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-    const number = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:2});
-    const percent = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:1, signDisplay:'exceptZero'});
     const blankSource = {months:[], items:[], version:null};
     const unset = '';
-    let owner, page, selected, source = blankSource, frame, printHost, deleteId, aiDraft, pptxJob;
+    let owner, page, selected, source = blankSource, frame, deleteId, aiDraft, exportJob;
+    let zoom = 1, presentationZoom = 1;
     let pages = new Map(), storageError = false;
 
     function node(tag, text, className) {
@@ -59,8 +52,8 @@
 
     const storagePrefix = () => 'dgranel.onepage.v1.' + owner + '.';
     function newPage() {
-        return {version:1, id:crypto.randomUUID(), title:'Nova OnePage', subtitle:'', accent:'blue',
-            orientation:'portrait', start:'', end:'', milestones:'', blocks:[], updated:0};
+        return {version:1,id:crypto.randomUUID(),title:'Indicadores de Segurança Viária',subtitle:'',accent:'blue',font:'Arial',
+            orientation:'landscape',start:'',end:'',blocks:[],updated:0};
     }
 
     function loadPages() {
@@ -71,7 +64,7 @@
                 try { stored = JSON.parse(localStorage.getItem(key)); } catch { continue; }
                 if (stored?.version !== 1 || key !== prefix + stored.id || typeof stored.title !== 'string' ||
                     !Array.isArray(stored.blocks) || !stored.blocks.every(b => b && Object.hasOwn(types,b.type) && typeof b.id === 'string')) continue;
-                stored.orientation = stored.orientation === 'landscape' ? 'landscape' : 'portrait';
+                if (!Object.hasOwn(formats,stored.orientation)) stored.orientation = 'landscape';
                 pages.set(stored.id, stored);
             }
         } catch {
@@ -101,6 +94,7 @@
     function blockTitle(block) { return block.title.trim() || source.items.find(i => i.key === block.indicator)?.name || types[block.type]; }
     function selectPage(next) {
         page = next;
+        $('opExportStatus').textContent = '';
         selected = page.blocks[0]?.id;
         renderEditor();
         schedulePreview();
@@ -117,28 +111,13 @@
             const occurrence = counts.get(base) ?? 0;
             counts.set(base, occurrence + 1);
             return {key:JSON.stringify([...identity,occurrence]), id:i.id??'indice:'+index, name:i.indicador, sector:i.setor, unit:DashboardCharts.unit(i), meta:i.meta,
-                zeroConfirmed:i.metaZeroConfirmada === true, values:i.valores};
+                zeroConfirmed:i.metaZeroConfirmada === true, values:i.valores,
+                direction:getIntelligenceDirection(i),percentScale:i.escalaPercentual,precision:i.precisaoDecimal};
         });
         return {months:snap.mesesLabels, items, version:pendingTracker.version};
     }
 
-    function competency(label) {
-        const numeric = label.match(/^(\d{1,2})\/(\d{2}|\d{4})$/);
-        const named = label.match(/^(\p{L}+)(?:[ /](\d{2}|\d{4}))?$/u);
-        const short = named?.[1].normalize('NFD').replace(/\p{M}/gu,'').slice(0,3).toLowerCase();
-        const month = numeric ? Number(numeric[1])-1 : monthNames.findIndex(m => m.toLowerCase() === short);
-        const rawYear = numeric?.[2] ?? named?.[2] ?? '2026';
-        const year = Number(rawYear.length === 2 ? '20' + rawYear : rawYear);
-        return monthNames[month] ? {label:monthNames[month] + '/' + year,key:year*12+month} : {label,key:null};
-    }
-
-    function period(block = {}, document = page) {
-        const first = block.start || document.start, last = block.end || document.end;
-        const start = first ? source.months.indexOf(first) : 0;
-        const end = last ? source.months.indexOf(last) : source.months.length - 1;
-        if (!source.months.length || start < 0 || end < start) return [];
-        return source.months.slice(start, end + 1).map((label,n) => ({...competency(label),index:start+n}));
-    }
+    const period = (block = {}, document = page) => OnePageModel.period(source,document,block);
 
     function change(target, key, value, redraw = false) {
         target[key] = value;
@@ -156,9 +135,9 @@
     }
 
     function newBlock(type) {
-        const compact = type === 'kpi' || (type === 'chart' && page?.orientation === 'landscape');
-        return {id:crypto.randomUUID(), type, title:'', text:'', note:'', width:compact ? 'half' : 'full', placement:'auto',
-            indicator:unset, indicators:[], start:'', end:'', chart:'line', target:false, comparison:false, labels:false, tone:'accent'};
+        return {id:crypto.randomUUID(),type,title:'',text:'',note:'',
+            indicator:unset,indicators:[],start:'',end:'',chart:'line',target:true,comparison:true,labels:false,
+            tone:type === 'note' ? 'attention' : 'neutral'};
     }
 
     function addBlock(type) {
@@ -189,23 +168,21 @@
         $('opPages').value = page.id;
         updateStatus();
         const update = key => value => change(page,key,value);
-        const months = source.months.map(m => [m,competency(m).label]);
+        const months = monthOptions();
         $('opSettings').replaceChildren(
             field('Título',page.title,update('title')),
-            field('Subtítulo',page.subtitle,update('subtitle'),{rows:2}),
+            field('Setor ou programa',page.subtitle,update('subtitle')),
             orientationField(page.orientation,value => {
                 change(page,'orientation',value,true);
                 $('opOrientation')?.focus();
             },'opOrientation'),
-            field('Cor de destaque',page.accent,update('accent'),{choices:[['blue','Azul'],['teal','Verde'],['amber','Âmbar'],['rose','Vinho']]}),
+            field('Estilo',page.accent,update('accent'),{choices:[['blue','Institucional'],['teal','Verde'],['amber','Âmbar'],['rose','Vinho']]}),
+            field('Fonte',page.font || 'Arial',update('font'),{choices:fonts.map(font => [font,font])}),
             node('p', source.months.length ? 'Período padrão dos blocos de dados' : 'Dados sincronizados indisponíveis.', 'op-field-hint'),
-            dateFields(page,months,['Primeira competência','Última competência'])
+            dateFields(page,months,['Primeira competência','Última competência']),
+            programLogoField()
         );
-        if (page.orientation === 'landscape') {
-            const milestones = field('Marcos da faixa superior',page.milestones,update('milestones'),{rows:3});
-            milestones.append(node('small','Até seis marcos, um por linha, no formato Título | Data. Se ficar vazio, a faixa mostra as competências da página.','op-field-hint'));
-            $('opSettings').append(milestones);
-        }
+        if (page.milestones) $('opSettings').append(field('Marcos salvos',page.milestones,update('milestones'),{rows:3}));
         $('opBlocks').replaceChildren(...page.blocks.map((b, i) => {
             const li = node('li');
             const select = button('', () => {selected = b.id;renderEditor();$('opBlocks').querySelector('[aria-pressed="true"]')?.focus();schedulePreview();});
@@ -227,14 +204,50 @@
     function syncButtons() {
         $('opDelete').disabled = !pages.has(page.id);
         $('opAiOpen').disabled = !source.version || !source.items.length;
-        $('opPresent').disabled = $('opPrint').disabled = page.blocks.length === 0;
-        $('opPptx').disabled = Boolean(pptxJob) || page.blocks.length === 0;
+        $('opPresent').disabled = page.blocks.length === 0;
+        for (const id of ['opPptx','opFidelity','opPrint']) $(id).disabled = Boolean(exportJob) || page.blocks.length === 0;
     }
 
     function orientationField(value, update, id) {
-        const control = field('Orientação',value,update,{choices:Object.entries(orientations).map(([id,setting])=>[id,setting.label])});
+        const control = field('Formato',value,update,{choices:Object.entries(formats).map(([id,setting])=>[id,setting.label])});
         if (id) control.querySelector('select').id = id;
         return control;
+    }
+
+    function monthOptions() {
+        return period({},{start:'',end:''}).map(m => [m.sourceLabel,m.label]);
+    }
+
+    function programLogoField() {
+        const group = node('div',undefined,'op-field');
+        const label = node('label','Logotipo do programa');
+        const input = node('input');
+        input.type = 'file';
+        input.accept = 'image/png,image/jpeg,image/webp';
+        input.id = 'opProgramLogo';
+        label.htmlFor = input.id;
+        input.onchange = async () => {
+            const target = page, file = input.files[0];
+            if (!file) return;
+            if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 300000) {
+                $('opExportStatus').textContent = 'Use um logotipo PNG, JPG ou WebP de até 300 KB.';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = async () => {
+                try {
+                    await OnePageRender.loadImage(reader.result);
+                    if (page === target) change(page,'programLogo',reader.result,true);
+                } catch (error) {
+                    if (page === target) $('opExportStatus').textContent = error.message;
+                }
+            };
+            reader.onerror = () => {if (page === target) $('opExportStatus').textContent = 'Falha ao ler o logotipo.';};
+            reader.readAsDataURL(file);
+        };
+        group.append(label,input);
+        if (page.programLogo) group.append(button('Remover logotipo',() => change(page,'programLogo','',true)));
+        return group;
     }
 
     function dateFields(target, months, defaults, update = (key,value) => change(target,key,value)) {
@@ -244,7 +257,7 @@
         return row;
     }
 
-    function indicatorPicker(block, {label='Indicadores da tabela', limit=Infinity, update} = {}) {
+    function indicatorPicker(block, {label='Indicadores da grade', limit=Infinity, update, exclude} = {}) {
         const wrapper = node('fieldset',undefined,'op-picker');
         const search = node('input');
         search.type = 'search';
@@ -254,7 +267,7 @@
         const save = update ?? (keys => change(block,'indicators',keys));
         const render = () => {
             const normalize = s => String(s).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
-            const items = source.items.filter(i => normalize(i.name + ' ' + i.sector).includes(normalize(search.value.trim())));
+            const items = source.items.filter(i => i.key !== exclude && normalize(i.name + ' ' + i.sector).includes(normalize(search.value.trim())));
             list.replaceChildren(...items.map(i => {
                 const selected = block.indicators.includes(i.key);
                 const check = toggle(i.name + (i.sector ? ' · ' + i.sector : ''),selected,checked => {
@@ -283,29 +296,28 @@
         const update = key => value => change(block,key,value);
         inspector.append(
             node('h4','Editar ' + types[block.type].toLowerCase()),
-            field('Título do bloco',block.title,update('title')),
-            field('Largura',block.width,update('width'),{choices:[['full','Página inteira'],['half','Metade'],['third','Um terço']]}));
-        if (page.orientation === 'landscape') inspector.append(field('Posição no painel',block.placement ?? 'auto',update('placement'),
-            {choices:[['auto','Automática'],['side','Coluna lateral'],['main','Painel principal']]}));
+            ...(block.type === 'table' ? [] : [field('Título do bloco',block.title,update('title'))]));
         if (block.type === 'text' || block.type === 'note') {
             inspector.append(field('Conteúdo',block.text,update('text'),{rows:4}));
-            if (block.type === 'note') inspector.append(field('Estilo do balão',block.tone,update('tone'),
-                {choices:[['accent','Destaque'],['neutral','Neutro'],['attention','Atenção']]}));
+            if (block.type === 'note') inspector.append(field('Região do rodapé',block.tone === 'attention' ? 'attention' : 'neutral',update('tone'),
+                {choices:[['attention','Pontos de atenção'],['neutral','Metas e ações']]}));
         } else {
-            if (block.type === 'table') inspector.append(indicatorPicker(block));
-            else inspector.append(field('Indicador',block.indicator,update('indicator'),
+            if (block.type === 'table') inspector.append(indicatorPicker(block,{limit:12}));
+            else inspector.append(field('Indicador',block.indicator,value => {
+                block.indicators = (block.indicators ?? []).filter(key => key !== value);
+                change(block,'indicator',value,true);
+                inspector.querySelector('select')?.focus();
+            },
                 {choices:[['','Selecione o indicador'],...source.items.map(i => [i.key,i.name + (i.sector ? ' · ' + i.sector : '')])],missing:'Indicador indisponível'}));
             inspector.append(dateFields(block,months,['Período da página','Período da página']));
             if (block.type === 'chart') {
-                const labels = toggle('Exibir valores no gráfico',block.labels,update('labels'));
-                labels.hidden = block.chart === 'donut';
-                inspector.append(field('Tipo de gráfico',block.chart,value => {
-                    labels.hidden = value === 'donut';
-                    change(block,'chart',value);
-                },{choices:[['line','Linha'],['bar','Colunas'],['donut','Rosca (% da competência final)']]}),labels);
+                block.indicators ??= [];
+                inspector.append(field('Tipo de gráfico',block.chart,update('chart'),{choices:Object.entries(chartTypes)}),
+                    indicatorPicker(block,{label:'Séries adicionais',limit:3,exclude:block.indicator}),
+                    toggle('Exibir valores no gráfico',block.labels,update('labels')));
             } else inspector.append(toggle('Comparar com a competência anterior',block.comparison,update('comparison')));
             inspector.append(toggle('Exibir meta cadastrada',block.target,update('target')),
-                field('Balão de observação',block.note,update('note'),{rows:2}));
+                field('Observação para o rodapé',block.note,update('note'),{rows:2}));
         }
         const actions = node('div',undefined,'op-actions');
         actions.append(
@@ -327,349 +339,55 @@
         inspector.append(actions);
     }
 
-    function valueAt(item,point) {
-        const value = point && item.values?.[point.index];
-        return Number.isFinite(value) ? value : null;
+    function scene() {
+        return OnePageModel.build(page,source,OnePageRender.measure);
     }
 
-    function valueText(value,unit) {
-        if (value === null) return 'Sem dado';
-        return fmtVal(value,unit) + (unit && !['Qtd','R$','%'].includes(unit) ? ' ' + unit : '');
-    }
-
-    function targetText(item) {
-        if (item.meta === 0 && !item.zeroConfirmed) return 'Zero a confirmar';
-        return Number.isFinite(item.meta) ? valueText(item.meta,item.unit) : 'Sem meta cadastrada';
-    }
-
-    function previousMonth(points) {
-        const previous = points.at(-2), current = points.at(-1);
-        return previous?.key != null && current?.key != null && current.key - previous.key === 1 ? previous : null;
-    }
-
-    function comparison(item, points) {
-        const previous = valueAt(item,previousMonth(points)), current = valueAt(item,points.at(-1));
-        if (previous === null || current === null) return 'Sem comparação';
-        const diff = current - previous;
-        if (diff === 0) return 'Estável';
-        if (!Number.isFinite(diff)) return 'Sem comparação';
-        if (previous === 0) return (diff > 0 ? '+' : '') + number.format(diff) + (item.unit === '%' ? ' p.p.' : '');
-        const ratio = diff / Math.abs(previous) * 100;
-        return Number.isFinite(ratio) ? percent.format(ratio) + '%' : 'Sem comparação';
-    }
-
-    function resultsTable(block, items, points) {
-        const table = node('table',undefined,'op-data-table');
-        const head = node('thead'), row = node('tr'), body = node('tbody');
-        const headers = ['Indicador',points.at(-1).label];
-        const previous = previousMonth(points);
-        if (block.comparison) headers.push(previous ? 'Vs. ' + previous.label : 'Vs. anterior');
-        if (block.target) headers.push('Meta');
-        for (const text of headers) {const th = node('th',text);th.scope='col';row.append(th);}
-        head.append(row);
-        for (const item of items) {
-            const line = node('tr'), label = node('th',item.name);
-            label.scope = 'row';
-            if (item.sector) label.append(node('small',item.sector));
-            line.append(label,node('td',valueText(valueAt(item,points.at(-1)),item.unit)));
-            if (block.comparison) line.append(node('td',comparison(item,points)));
-            if (block.target) line.append(node('td',targetText(item)));
-            body.append(line);
-        }
-        table.append(head,body);
-        return table;
-    }
-
-    function chartImage(block,item,points,exportCharts) {
-        const landscape = page.orientation === 'landscape';
-        const width = {third:430,half:570,full:900}[block.width] ?? 900;
-        const height = landscape ? (block.width === 'full' ? 160 : 236) : 290;
-        const data = points.map(p => valueAt(item,p));
-        const target = block.target && Number.isFinite(item.meta) && (item.meta !== 0 || item.zeroConfirmed);
-        if (exportCharts) {
-            const chart = node('div',undefined,'op-chart-image');
-            chart.style.aspectRatio = width+' / '+height;
-            exportCharts.set(chart,{type:block.chart,name:item.name,values:data,labels:points.map(p=>p.label),
-                target:target?item.meta:null,showValues:block.labels});
-            return chart;
-        }
-        const chart = node('canvas');
-        chart.width = width;
-        chart.height = height;
-        const palette = landscape ? landscapeColors : colors;
-        const color = palette[page.accent] ?? palette.blue;
-        const axisColor = landscape ? '#D9E5F9' : '#435572';
-        const tickFont = {size:landscape ? 15 : 14};
-        const datasets = [{label:item.name, data, borderColor:color, backgroundColor:block.chart === 'bar' ? color : '#0000',
-            borderWidth:2, pointRadius:data.length <= 18 ? 3 : 0, spanGaps:false,tension:0}];
-        if (target) datasets.push({type:'line',label:'Meta',data:data.map(() => item.meta),borderColor:landscape?'#B1D5FF':'#825008',borderDash:[7,5],
-            borderWidth:1.5,backgroundColor:'#0000',pointRadius:0,datalabels:{display:false}});
-        let instance;
-        try {
-            instance = new Chart(chart,{
-                type:block.chart === 'bar' ? 'bar' : 'line',
-                data:{labels:points.map(p => p.label),datasets},
-                options:{responsive:false,animation:false,devicePixelRatio:2,layout:{padding:{top:block.labels?16:2,right:12}},
-                    plugins:{legend:{display:false},tooltip:{enabled:false},datalabels:{display:ctx => block.labels &&
-                        (ctx.dataIndex % Math.ceil(data.length/16) === 0 || ctx.dataIndex === data.length - 1),
-                        color:landscape?'#F5F8FF':'#192e4d',anchor:'end',align:'top',clamp:true,formatter:v=>v == null ? '' : number.format(v)}},
-                    scales:{x:{ticks:{color:axisColor,font:tickFont,maxTicksLimit:8,maxRotation:0},grid:{display:false}},
-                        y:{beginAtZero:block.chart === 'bar',ticks:{color:axisColor,font:tickFont,maxTicksLimit:landscape?4:6,callback:v=>number.format(v)},
-                            grid:{color:landscape?'#B4C9EC44':'#dae4f3'}}}}
-            });
-            const image = node('img');
-            image.alt = 'Gráfico de ' + item.name + '. ' + points.map((p,n) => p.label + ', ' + valueText(data[n],item.unit)).join('; ');
-            image.src = chart.toDataURL();
-            image.width = chart.width;
-            image.height = chart.height;
-            image.className = 'op-chart-image';
-            return image;
-        } catch {
-            return null;
-        } finally {
-            instance?.destroy();
-        }
-    }
-
-    function renderTargetBars(card, value, item) {
-        if (value === null || value < 0 || !Number.isFinite(item.meta) || item.meta < 0 ||
-            (item.meta === 0 && !item.zeroConfirmed)) return false;
-        const maximum = Math.max(value,item.meta);
-        if (!maximum) return false;
-        const bars = node('div',undefined,'op-target-bars');
-        for (const [label,result] of [['Realizado',value],['Meta',item.meta]]) {
-            const row = node('div',undefined,'op-target-row');
-            const track = node('span',undefined,'op-target-track');
-            const fill = node('span');
-            fill.style.width = (result / maximum * 100) + '%';
-            track.setAttribute('aria-hidden','true');
-            track.append(fill);
-            row.append(node('span',label),track,node('strong',valueText(result,item.unit)));
-            bars.append(row);
-        }
-        card.append(bars);
-        return true;
-    }
-
-    function renderDonut(card, item, point, exportCharts) {
-        const value = valueAt(item,point);
-        card.append(node('p',point.label,'op-paper-meta'));
-        if (!DashboardCharts.percentValue(value,item.unit)) {
-            card.append(node('strong',valueText(value,item.unit),'op-kpi-value'),
-                node('p','A rosca requer um valor percentual entre 0% e 100%.','op-paper-meta'));
-            return;
-        }
-        const donut = node('div',undefined,'op-donut');
-        donut.style.setProperty('--op-donut-value',value+'%');
-        exportCharts?.set(donut,{type:'donut',name:item.name,value});
-        donut.append(node('strong',valueText(value,'%')));
-        card.append(donut);
-    }
-
-    function renderData(block, card, exportCharts) {
-        const points = period(block);
-        const keys = block.type === 'table' ? block.indicators : [block.indicator];
-        const items = keys.map(key => source.items.find(item => item.key === key)).filter(Boolean);
-        const meta = text => card.append(node('p',text,'op-paper-meta'));
-        if (!points.length) {
-            meta(source.months.length ? 'Período indisponível. Confira as competências escolhidas.' : 'Dados sincronizados indisponíveis.');
-            return;
-        }
-        if (!items.length) {
-            meta(keys.some(Boolean) ? 'Indicador indisponível no snapshot.' : 'Selecione os indicadores do bloco.');
-            return;
-        }
-        if (block.type === 'table') {
-            card.append(resultsTable(block,items,points));
-            if (items.length < keys.length) meta('Há indicadores selecionados indisponíveis no snapshot.');
-            return;
-        }
-        const item = items[0];
-        if (block.type === 'chart' && block.chart === 'donut') {
-            renderDonut(card,item,points.at(-1),exportCharts);
-            if (block.target) meta('Meta · ' + targetText(item));
-            return;
-        }
-        let chartShown = false;
-        let targetBarsShown = false;
-        if (block.type === 'kpi') {
-            const current = points.at(-1);
-            const result = valueAt(item,current);
-            card.append(node('strong',valueText(result,item.unit),'op-kpi-value'));
-            meta(current.label + (item.sector ? ' · ' + item.sector : ''));
-            const previous = previousMonth(points);
-            if (block.comparison) meta(comparison(item,points) + (previous ? ' vs. ' + previous.label : ''));
-            if (block.target && page.orientation === 'landscape') targetBarsShown = renderTargetBars(card,result,item);
-        } else {
-            meta((item.unit || 'Valor') + ' · ' + periodText(points));
-            const image = points.some(p => valueAt(item,p) !== null) ? chartImage(block,item,points,exportCharts) : null;
-            if (image) {
-                card.append(image);
-                chartShown = true;
-            }
-            else {
-                const fallback = node('p',points.map(p => p.label + ' · ' + valueText(valueAt(item,p),item.unit)).join('  |  '),'op-paper-meta');
-                card.append(fallback);
-            }
-        }
-        if (block.target && !targetBarsShown) meta((chartShown && Number.isFinite(item.meta) && (item.meta !== 0 || item.zeroConfirmed) ? 'Linha tracejada · ' : '') + 'Meta · ' + targetText(item));
-    }
-
-    function periodText(points) {
-        return points.length === 1 ? points[0].label : points.length ? points[0].label + ' a ' + points.at(-1).label : '';
-    }
-
-    function timeline(points) {
-        const custom = (page.milestones ?? '').split(/\r?\n/).map(line => {
-            const [label,...detail] = line.split('|');
-            return {label:label.trim() || detail.join('|').trim(),detail:label.trim() ? detail.join('|').trim() : ''};
-        }).filter(stop => stop.label).slice(0,6);
-        const count = Math.min(6,points.length);
-        const milestones = custom.length ? custom : Array.from({length:count},(_,index) => {
-            const point = points[count === 1 ? 0 : Math.round(index * (points.length - 1) / (count - 1))];
-            return {label:point.label,current:index === count - 1};
-        });
-        if (!milestones.length) return null;
-        const band = node('section',undefined,'op-paper-timeline');
-        band.setAttribute('aria-label',custom.length?'Marcos':'Competências do recorte');
-        const list = node('ol',undefined,'op-timeline-list');
-        list.style.setProperty('--op-stops',String(milestones.length));
-        for (const stop of milestones) {
-            const entry = node('li');
-            if (stop.current) entry.setAttribute('aria-current','date');
-            entry.append(node('span',undefined,'op-timeline-dot'),node('strong',stop.label));
-            if (stop.detail) entry.append(node('span',stop.detail,'op-timeline-detail'));
-            list.append(entry);
-        }
-        band.append(node('h3',custom.length?'Marcos':'Competências do recorte'),list);
-        return band;
-    }
-
-    function landscapeLayout(sheet, head, grid, sidebar, band) {
-        const top = node('div',undefined,'op-landscape-top');
-        top.append(head);
-        if (band) top.append(band);
-        const body = node('div',undefined,'op-landscape-body');
-        if (sidebar.childElementCount) body.append(sidebar);
-        if (grid.childElementCount) body.append(grid);
-        sheet.append(top,body);
-    }
-
-    function paper(editable = false, exportCharts) {
-        const sheet = node('article',undefined,'op-paper');
-        sheet.dataset.orientation = page.orientation;
-        const landscape = page.orientation === 'landscape';
-        const palette = landscape ? landscapeColors : colors;
-        const color = palette[page.accent] ?? palette.blue;
-        sheet.style.setProperty('--op-paper-accent',color);
-        const head = node('header',undefined,'op-paper-header');
-        const mark = node('span','D’GRANEL','op-paper-brand');
-        head.append(mark,node('h2',title(page)));
-        if (page.subtitle.trim()) head.append(node('p',page.subtitle,'op-paper-subtitle'));
-        const points = period();
-        const range = periodText(points);
-        const hasData = page.blocks.some(b => ['kpi','chart','table'].includes(b.type));
-        if (range && hasData) head.append(node('p',range,'op-paper-range'));
-        const grid = node('div',undefined,'op-paper-grid');
-        const sidebar = node('div',undefined,'op-paper-sidebar');
-        for (const block of page.blocks) {
-            const card = node('section',undefined,'op-card');
-            card.dataset.width = block.width;
-            card.dataset.type = block.type;
-            if (block.type === 'note') card.dataset.tone = block.tone;
-            if (editable && block.id === selected) card.classList.add('op-current');
-            const heading = node('h3');
-            heading.append(editable ? button(blockTitle(block),() => {
-                selected = block.id;
-                renderEditor();schedulePreview();
-                $('opInspector').querySelector('input')?.focus();
-            }) : node('span',blockTitle(block)));
-            card.append(heading);
-            if (block.type === 'text' || block.type === 'note') card.append(node('p',block.text || 'Adicione o conteúdo do bloco.','op-copy'));
-            else {
-                renderData(block,card,exportCharts);
-                if (block.note.trim()) card.append(node('aside',block.note,'op-callout'));
-            }
-            const side = landscape && (block.placement === 'side' ||
-                (block.placement !== 'main' && (block.type === 'note' || block.type === 'text')));
-            (side ? sidebar : grid).append(card);
-        }
-        if (!page.blocks.length) grid.append(node('p','Adicione um bloco para montar sua página.','op-empty'));
-        if (landscape) landscapeLayout(sheet,head,grid,sidebar,timeline(hasData ? points : []));
-        else sheet.append(head,grid);
-        if (hasData) {
-            const time = source.version != null ? new Date(source.version) : null;
-            const cutoff = time && Number.isFinite(time.getTime())
-                ? ' · Corte ' + time.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}) + ' (Brasília)' : '';
-            sheet.append(node('footer','Fonte · Dashboard D’Granel' + cutoff,'op-paper-foot'));
-        }
-        return sheet;
+    function drawPreview(model) {
+        const issues = $('opLayoutStatus');
+        issues.textContent = model.issues.join(' ');
+        OnePageRender.preview(model,$('opPreview'),zoom);
+        if ($('opPresentation').open) OnePageRender.preview(model,$('opPresentationPage'),presentationZoom);
     }
 
     function schedulePreview() {
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
-            if (!page || owner !== currentSession?.user?.id) return;
-            $('opPreview').replaceChildren(paper(true));
-            if ($('opPresentation').open) $('opPresentationPage').replaceChildren(paper());
+            if (page && owner === currentSession?.user?.id) drawPreview(scene());
         });
     }
 
-    function clearPrint() {
-        printHost?.remove();
-        printHost = null;
-        document.body.classList.remove('op-printing');
-    }
-
-    function mountExportSheet(charts) {
-        const host = node('div',undefined,'op-print-host');
-        const format = orientations[page.orientation];
-        host.dataset.orientation = page.orientation;
-        host.style.setProperty('--op-print-width',format.width + 'px');
-        host.setAttribute('aria-hidden','true');
-        const sheet = paper(false,charts);
-        host.append(sheet);
-        document.body.append(host);
-        return {host,sheet,format};
-    }
-
-    function preparePrint() {
-        clearPrint();
-        const {host,sheet,format} = mountExportSheet();
-        printHost = host;
-        host.id = 'opPrintHost';
-        const scale = Math.min(0.94, format.height / Math.max(sheet.offsetHeight,sheet.scrollHeight));
-        sheet.style.setProperty('--op-print-scale',String(scale));
-        document.body.classList.add('op-printing');
-        return printHost;
-    }
-
-    async function exportPowerPoint() {
-        if (!page?.blocks.length || pptxJob || owner !== currentSession?.user?.id) return;
-        const charts = new WeakMap();
-        const {host,sheet} = mountExportSheet(charts);
-        const job = {host,owner,version:source.version};
-        pptxJob = job;
+    async function exportReport(mode) {
+        if (!page?.blocks.length || exportJob || owner !== currentSession?.user?.id) return;
+        const model = scene();
+        if (model.issues.length) {
+            $('opExportStatus').textContent = model.issues.join(' ');
+            return;
+        }
+        const job = {owner,version:source.version};
+        exportJob = job;
         const slug = title(page).normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,72);
-        $('opExportStatus').textContent = 'Gerando PowerPoint editável…';
+        const pdf = mode === 'pdf', fidelity = mode === 'fidelity';
+        $('opExportStatus').textContent = pdf ? 'Gerando PDF…' : 'Gerando PowerPoint…';
         syncButtons();
         try {
-            const blob = await window.OnePagePptx.build(sheet,charts);
-            if (pptxJob !== job || job.owner !== currentSession?.user?.id) return;
-            if (source.version !== job.version) throw Error('A base foi atualizada durante a exportação. Gere o PowerPoint novamente.');
-            reportDownloadBlob(blob,(slug || 'OnePage')+'.pptx');
-            $('opExportStatus').textContent = 'Download do PowerPoint iniciado.';
+            const blob = pdf ? await OnePageRender.pdf(model) : await OnePagePptx.build(model,fidelity);
+            if (exportJob !== job || job.owner !== currentSession?.user?.id) return;
+            if (source.version !== job.version || (job.version && pendingTracker.version !== job.version)) {
+                throw Error('A base foi atualizada durante a exportação. Gere o arquivo novamente.');
+            }
+            reportDownloadBlob(blob,(slug || 'OnePage')+(pdf ? '.pdf' : fidelity ? '-fidelidade.pptx' : '.pptx'));
+            $('opExportStatus').textContent = 'Download iniciado.';
         } catch (error) {
-            if (pptxJob === job) $('opExportStatus').textContent = error.message || 'Não foi possível gerar o PowerPoint.';
+            if (exportJob === job) $('opExportStatus').textContent = error.message || 'Não foi possível gerar o arquivo.';
         } finally {
-            host.remove();
-            if (pptxJob === job) {pptxJob = null;syncButtons();}
+            if (exportJob === job) {exportJob = null;syncButtons();}
         }
     }
 
     function openAI() {
         const available = new Set(source.items.map(item => item.key));
-        const currentKeys = new Set(page.blocks.flatMap(b => b.type === 'table' ? b.indicators : [b.indicator]).filter(key => available.has(key)));
+        const currentKeys = new Set(page.blocks.flatMap(b => [b.indicator,...(b.indicators ?? [])]).filter(key => available.has(key)));
         const draft = {
             indicators:currentKeys.size <= aiIndicatorLimit ? [...currentKeys] : [], orientation:page.orientation,
             start:page.start, end:page.end, accent:page.accent, version:source.version, busy:false,
@@ -682,7 +400,7 @@
         };
         $('opAiFields').replaceChildren(
             orientationField(draft.orientation,value => update('orientation',value)),
-            dateFields(draft,source.months.map(m => [m,competency(m).label]),['Primeira competência','Última competência'],update),
+            dateFields(draft,monthOptions(),['Primeira competência','Última competência'],update),
             indicatorPicker(draft,{label:'Indicadores da OnePage',limit:aiIndicatorLimit,update:keys => update('indicators',keys)})
         );
         $('opAiStatus').textContent = '';
@@ -712,7 +430,7 @@
         $('opAiStatus').textContent = 'Montando a página com a Groq…';
         try {
             const result = await requestDashboardEdge({
-                action:'onepage', orientation:draft.orientation, expectedUpdatedAt:draft.version,
+                action:'onepage', orientation:'landscape', expectedUpdatedAt:draft.version,
                 selection:{type:'executivo', sector:'TODOS', ids:selectedItems.map(item => item.id),
                     start:source.months[points[0].index], end:source.months[points.at(-1).index]},
             });
@@ -722,27 +440,23 @@
             }
             const keys = new Map(selectedItems.map(item => [item.id,item.key]));
             const composition = result.composition;
-            if (!composition || typeof composition.title !== 'string' || typeof composition.subtitle !== 'string' ||
-                !Array.isArray(composition.blocks) || !composition.blocks.length || composition.blocks.some(b =>
-                    !b || !Object.hasOwn(types,b.type) || !Array.isArray(b.indicators) || b.indicators.some(id => !keys.has(id)))) {
-                throw Error('A composição retornada é incompatível com os indicadores selecionados.');
-            }
-            const blocks = composition.blocks.map(b => {
-                const refs = b.indicators.map(id => keys.get(id));
-                const isNote = b.type === 'text' || b.type === 'note';
-                return {...newBlock(b.type),width:b.width,title:b.title,text:isNote?b.text:'',
-                    note:isNote?'':b.text,indicator:b.type==='table'?'':refs[0]??'',indicators:b.type==='table'?refs:[],
-                    chart:b.chart,tone:b.tone,target:b.target,comparison:b.comparison,labels:b.labels};
-            });
+            if (!composition) throw Error('A análise dos indicadores está indisponível.');
+            const analysis = Array.isArray(composition.analysis) ? composition.analysis.filter(f => f && keys.has(f.id))
+                .map(f => ({key:keys.get(f.id),signal:f.signal,action:f.action})) : [];
+            const blocks = [{...newBlock('table'),indicators:selectedItems.map(i => i.key)}];
+            const historical = selectedItems.filter(item => points.filter(p => Number.isFinite(item.values[p.index])).length >= 2);
+            const chartCount = historical.length >= 5 ? 3 : historical.length >= 3 ? 2 : 1;
+            historical.slice(0,chartCount).forEach((item,i) => blocks.push({
+                ...newBlock('chart'),indicator:item.key,chart:i === 0 ? 'line' : item.unit === '%' ? 'area' : 'bar',
+            }));
             $('opAiDialog').close();
-            selectPage({...newPage(),title:composition.title,subtitle:composition.subtitle,orientation:draft.orientation,
-                accent:draft.accent,start:draft.start,end:draft.end,blocks});
+            selectPage({...newPage(),orientation:draft.orientation,font:page.font,
+                accent:draft.accent,start:draft.start,end:draft.end,programLogo:page.programLogo,blocks,analysis});
             persist();
             $('opPages').focus();
-            const label = composition.mode === 'automatic' ? 'OnePage montada automaticamente' : 'OnePage criada com IA';
-            const detail = composition.mode === 'automatic' ? 'A resposta da Groq veio incompleta. A página usa os indicadores da base sincronizada.'
-                : composition.mode === 'adjusted' ? 'A composição foi ajustada para cobrir os indicadores selecionados.'
-                : 'Revise os blocos no editor antes de apresentar.';
+            const label = composition.mode === 'ai' && analysis.length
+                ? 'One Page criada com análise da Groq' : 'One Page montada com a base sincronizada';
+            const detail = 'Revise os indicadores e gráficos antes de apresentar.';
             window.DGranelPresentation?.toast(label,detail);
         } catch (error) {
             if (aiDraft === draft && $('opAiDialog').open) $('opAiStatus').textContent = error.message;
@@ -775,13 +489,13 @@
         source = blankSource;
         pages.clear();
         cancelAnimationFrame(frame);
-        pptxJob?.host.remove();
-        pptxJob = null;
-        clearPrint();
+        exportJob = null;
+        zoom = presentationZoom = 1;
+        $('opPreview')?.onePageResize?.disconnect();
         if ($('opPresentation')?.open) $('opPresentation').close();
         if ($('opConfirmDelete')?.open) $('opConfirmDelete').close();
         if ($('opAiDialog')?.open) $('opAiDialog').close();
-        for (const id of ['opPages','opSettings','opBlocks','opInspector','opPreview','opPresentationPage','opStatus','opExportStatus','opAiFields','opAiStatus']) $(id)?.replaceChildren();
+        for (const id of ['opPages','opSettings','opBlocks','opInspector','opPreview','opPresentationPage','opStatus','opExportStatus','opAiFields','opAiStatus','opLayoutStatus']) $(id)?.replaceChildren();
     }
 
     window.OnePage = {refresh,reset};
@@ -815,13 +529,41 @@
             $('opPages').focus();
         });
         $('opPresent').onclick = () => {
-            $('opPresentationPage').replaceChildren(paper());
+            presentationZoom = 1;
             $('opPresentation').showModal();
+            drawPreview(scene());
         };
         $('opClose').onclick = () => $('opPresentation').close();
-        $('opPresentation').addEventListener('close',() => $('opPresentationPage').replaceChildren());
+        $('opPresentation').addEventListener('close',() => {
+            $('opPresentationPage').onePageResize?.disconnect();
+            $('opPresentationPage').replaceChildren();
+            if (document.fullscreenElement === $('opPresentation')) document.exitFullscreen().catch(() => {});
+        });
+        $('opFullscreen').onclick = async () => {
+            try {
+                if (document.fullscreenElement === $('opPresentation')) await document.exitFullscreen();
+                else await $('opPresentation').requestFullscreen();
+            } catch {
+                $('opPresentationStatus').textContent = 'Tela cheia indisponível neste navegador.';
+            }
+        };
+        document.addEventListener('fullscreenchange',() => {
+            $('opFullscreen').textContent = document.fullscreenElement === $('opPresentation') ? 'Sair da tela cheia' : 'Tela cheia';
+            schedulePreview();
+        });
+        for (const control of $('view-onepage').querySelectorAll('[data-op-zoom]')) {
+            control.onclick = () => {
+                if (!page) return;
+                const step = Number(control.dataset.opZoom);
+                if (control.closest('dialog')) presentationZoom = step ? Math.min(3,Math.max(1,presentationZoom+step)) : 1;
+                else zoom = step ? Math.min(3,Math.max(1,zoom+step)) : 1;
+                drawPreview(scene());
+            };
+        }
         $('opAiOpen').onclick = openAI;
-        $('opPptx').onclick = exportPowerPoint;
+        $('opPptx').onclick = () => exportReport('editable');
+        $('opFidelity').onclick = () => exportReport('fidelity');
+        $('opPrint').onclick = () => exportReport('pdf');
         $('opAiCancel').onclick = () => $('opAiDialog').close();
         $('opAiForm').onsubmit = composeAI;
         $('opAiDialog').addEventListener('close',() => {
@@ -830,14 +572,5 @@
             $('opAiFields').replaceChildren();
             $('opAiStatus').textContent = '';
         });
-        $('opPrint').onclick = async () => {
-            const host = preparePrint(), user = owner;
-            const ready = Promise.allSettled([...host.querySelectorAll('img')].map(image => image.decode()));
-            let deadline;
-            await Promise.race([ready,new Promise(resolve => {deadline = setTimeout(resolve,180);})]);
-            clearTimeout(deadline);
-            if (host === printHost && user === currentSession?.user?.id) window.print();
-        };
-        addEventListener('afterprint',clearPrint);
     });
 })();

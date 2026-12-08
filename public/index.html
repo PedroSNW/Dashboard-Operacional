@@ -35,7 +35,7 @@
         <link rel="stylesheet" href="report-authoring.css?v=analysis">
     <link rel="stylesheet" href="workspace-ui.css?v=layout-2">
     <link rel="stylesheet" href="dashboard-layout.css?v=3">
-    <link rel="stylesheet" href="onepage.css?v=3">
+    <link rel="stylesheet" href="onepage.css?v=executivo">
     <link rel="stylesheet" href="workspace-experience.css?v=graficos">
 </head>
 <body class="min-h-screen pb-12 flex flex-col bg-radial-glow antialiased selection:bg-amber-500 selection:text-slate-950">
@@ -446,8 +446,10 @@
                 <div class="op-toolbar-actions">
                     <button type="button" id="opAiOpen">Montar com IA</button>
                     <button type="button" id="opPresent">Apresentar</button>
-                    <button type="button" id="opPrint">Imprimir / PDF</button>
-                    <button type="button" id="opPptx" class="op-primary">PowerPoint</button>
+                    <button type="button" id="opPrint">Exportar PDF</button>
+                    <button type="button" id="opFidelity" aria-describedby="opFidelityHint">PowerPoint em imagem</button>
+                    <button type="button" id="opPptx" class="op-primary">PowerPoint editável</button>
+                    <p id="opFidelityHint" class="op-field-hint">Em imagem, a prévia é preservada e o conteúdo é editado como uma única imagem.</p>
                 </div>
             </section>
             <div class="op-workspace">
@@ -470,13 +472,31 @@
                     </section>
                 </div>
                 <section class="op-preview" aria-labelledby="opPreviewTitle">
-                    <h3 id="opPreviewTitle">Prévia</h3>
-                    <div id="opPreview"></div>
+                    <div class="op-preview-bar">
+                        <h3 id="opPreviewTitle">Prévia</h3>
+                        <div class="op-actions" aria-label="Zoom da prévia">
+                            <button type="button" data-op-zoom="-0.25" aria-label="Reduzir prévia">−</button>
+                            <button type="button" data-op-zoom="0">Ajustar à tela</button>
+                            <button type="button" data-op-zoom="0.25" aria-label="Ampliar prévia">+</button>
+                        </div>
+                    </div>
+                    <p id="opLayoutStatus" class="op-field-hint" role="status"></p>
+                    <div id="opPreview" class="op-viewport"></div>
                 </section>
             </div>
             <dialog id="opPresentation" class="op-dialog" aria-labelledby="opPresentationTitle">
-                <div class="op-dialog-bar"><h2 id="opPresentationTitle">Apresentação</h2><button type="button" id="opClose">Fechar</button></div>
-                <div id="opPresentationPage"></div>
+                <div class="op-dialog-bar">
+                    <h2 id="opPresentationTitle">Apresentação</h2>
+                    <div class="op-actions">
+                        <button type="button" data-op-zoom="-0.25" aria-label="Reduzir apresentação">−</button>
+                        <button type="button" data-op-zoom="0">Ajustar à tela</button>
+                        <button type="button" data-op-zoom="0.25" aria-label="Ampliar apresentação">+</button>
+                        <button type="button" id="opFullscreen">Tela cheia</button>
+                        <button type="button" id="opClose">Fechar</button>
+                    </div>
+                </div>
+                <p id="opPresentationStatus" class="op-field-hint" role="status"></p>
+                <div id="opPresentationPage" class="op-viewport"></div>
             </dialog>
             <dialog id="opConfirmDelete" class="op-dialog op-confirm" aria-labelledby="opConfirmTitle">
                 <form method="dialog">
@@ -488,7 +508,7 @@
             <dialog id="opAiDialog" class="op-dialog op-ai-dialog" aria-labelledby="opAiTitle">
                 <div class="op-dialog-bar"><h2 id="opAiTitle">Montar OnePage com IA</h2><button type="button" id="opAiCancel">Fechar</button></div>
                 <form id="opAiForm">
-                    <p class="op-field-hint">Escolha até 12 indicadores. A IA cria uma nova página com blocos que você pode editar.</p>
+                    <p class="op-field-hint">Escolha até 12 indicadores. O relatório usa a base sincronizada e a Groq sugere pontos para análise.</p>
                     <fieldset id="opAiFields"></fieldset>
                     <p id="opAiStatus" role="status"></p>
                     <button type="submit" id="opAiGenerate" class="op-primary">Criar página com IA</button>
@@ -862,8 +882,10 @@
     <script src="pending-changes.js?v=visual-4"></script>
     <script src="workspace-v3-2.js?v=experiencia"></script>
         <script src="report-authoring.js?v=graficos"></script>
-        <script src="onepage-pptx.js?v=1"></script>
-        <script src="onepage.js?v=graficos"></script>
+        <script src="onepage-model.js?v=executivo"></script>
+        <script src="onepage-render.js?v=executivo"></script>
+        <script src="onepage-pptx.js?v=executivo"></script>
+        <script src="onepage.js?v=executivo"></script>
         <script src="workspace-experience.js?v=1"></script>
 </body>
 </html>

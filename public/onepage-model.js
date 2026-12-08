@@ -1,0 +1,383 @@
+(() => {
+    const formats = {
+        landscape: {label:'16:9 · Widescreen', width:1920, height:1080, inches:40/3},
+        classic: {label:'4:3 · Horizontal', width:1440, height:1080, inches:10},
+        a4: {label:'A4 · Horizontal', width:1080*297/210, height:1080, inches:297/25.4, heightInches:210/25.4},
+    };
+    const fonts = ['Arial','Calibri','Aptos'];
+    const chartTypes = {
+        line:'Linha', area:'Área', stackedArea:'Área empilhada', horizontal:'Barras horizontais',
+        stackedHorizontal:'Barras empilhadas', stackedBar:'Colunas empilhadas', bar:'Colunas', donut:'Rosca', combo:'Colunas e linhas',
+    };
+    const palette = {navy:'#102846', yellow:'#F2C442', ink:'#192D47', muted:'#475A70',
+        border:'#CCD7E3', panel:'#F3F6FA', good:'#176445', bad:'#A1252C', alert:'#7A5200'};
+    const accents = {blue:'#18558B', teal:'#067064', amber:'#936007', rose:'#9C3151'};
+    const seriesColors = ['#18558B','#00766E','#9C3151','#87631B'];
+    const monthNames = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+    const numeric = value => Number.isFinite(value) ? value : null;
+    const formatters = new Map();
+    function formatter(precision,minimum = 0) {
+        const key = precision+':'+minimum;
+        if (!formatters.has(key)) formatters.set(key,new Intl.NumberFormat('pt-BR',{maximumFractionDigits:precision,minimumFractionDigits:minimum}));
+        return formatters.get(key);
+    }
+    const scaled = (raw,format) => format.scale === 'fraction' ? raw*100 : raw;
+    const clean = text => String(text ?? '').replace(/\s+/g,' ').trim();
+    const hasDirection = direction => ['menor_melhor','maior_melhor'].includes(direction);
+    const compactTitle = value => clean(value).replace(/\s*[-–]\s*mensal$/iu,'');
+    const compactText = (text, length) => text.length <= length ? text : text.slice(0,length-1).trimEnd() + '…';
+    const formatsOf = item => ({unit:item.unit || '', scale:item.unit === '%' && item.percentScale === 'fraction' ? 'fraction':'points',
+        precision:Number.isInteger(item.precision) ? Math.max(0,Math.min(12,item.precision)) : 2});
+
+    function valueText(raw, format, includeUnit = true, decimalPlaces) {
+        if (raw === null) return 'Sem dado';
+        const {unit,precision} = format;
+        const value = formatter(decimalPlaces ?? precision,decimalPlaces).format(scaled(raw,format));
+        if (!includeUnit || !unit || unit === 'Qtd') return value;
+        if (unit === '%') return value + '%';
+        return unit === 'R$' ? 'R$ ' + value : value + ' ' + unit;
+    }
+
+    function decimalCount(raw,format) {
+        if (raw === null) return 0;
+        return formatter(format.precision).formatToParts(scaled(raw,format)).find(p => p.type === 'fraction')?.value.length ?? 0;
+    }
+
+    function officeFormat({unit,scale,precision}, decimalPlaces = precision) {
+        const decimals = decimalPlaces ? '.' + '0'.repeat(decimalPlaces) : '';
+        return '#,##0' + decimals + (unit === '%' ? (scale === 'fraction' ? '%' : '"%"') : '');
+    }
+
+    function competency(label) {
+        const numericMonth = label.match(/^(\d{1,2})\/(\d{2}|\d{4})$/);
+        const named = label.match(/^(\p{L}+)(?:[ /-](\d{2}|\d{4}))?$/u);
+        const short = named?.[1].normalize('NFD').replace(/\p{M}/gu,'').slice(0,3).toLowerCase();
+        const month = numericMonth ? Number(numericMonth[1])-1 : monthNames.findIndex(m => m.toLowerCase() === short);
+        const rawYear = numericMonth?.[2] ?? named?.[2] ?? '2026';
+        const year = rawYear ? Number(rawYear.length === 2 ? '20' + rawYear : rawYear) : null;
+        return monthNames[month] && year !== null ? {label:monthNames[month] + '/' + year,key:year*12+month} : {label,key:null};
+    }
+
+    function period(source, page, block = {}) {
+        const points = source.months.map((label,index) => ({...competency(label),sourceLabel:label,index}));
+        if (points.every(p => p.key !== null)) points.sort((a,b) => a.key-b.key);
+        const first = block.start || page.start, last = block.end || page.end;
+        const start = first ? points.findIndex(p => p.sourceLabel === first) : 0;
+        const end = last ? points.findIndex(p => p.sourceLabel === last) : points.length-1;
+        return start < 0 || end < start ? [] : points.slice(start,end+1);
+    }
+
+    function canonical(item, points) {
+        const format = formatsOf(item);
+        const series = points.map(p => {
+            const raw = numeric(item.values?.[p.index]);
+            return {...p,raw,missing:raw === null,formatted:valueText(raw,format)};
+        });
+        const current = series.at(-1);
+        const prior = series.at(-2);
+        const previous = prior && (current.key === null || prior.key === null || current.key-prior.key === 1) ? prior : null;
+        const target = item.meta === 0 && !item.zeroConfirmed ? null : numeric(item.meta);
+        const direction = item.direction || null;
+        const delta = current && previous && !current.missing && !previous.missing ? numeric(current.raw-previous.raw) : null;
+        const sign = direction === 'menor_melhor' ? -1 : 1;
+        const targetGap = current && !current.missing && target !== null && hasDirection(direction)
+            ? numeric((current.raw-target)*sign) : null;
+        const trend = delta !== null && hasDirection(direction) ? Math.sign(delta)*sign : null;
+        const status = !current || current.missing ? 'muted' : targetGap < 0 ? 'bad'
+            : trend === -1 ? 'alert' : targetGap !== null || trend === 1 ? 'good' : 'muted';
+        return {id:item.id,key:item.key,name:item.name,sector:item.sector,format,direction,series,current,previous,
+            target,rawTarget:numeric(item.meta),targetText:target === null ? null : valueText(target,format),delta,targetGap,trend,status};
+    }
+
+    function signedDelta(item) {
+        if (item.delta === null) return '';
+        if (item.delta === 0) return 'Estável';
+        const sign = item.delta > 0 ? '+' : '';
+        if (item.format.unit === '%') return sign + valueText(item.delta,item.format,false) + ' p.p.';
+        return sign + valueText(item.delta,item.format);
+    }
+
+    function chartData(block, rows, color, issues) {
+        const type = Object.hasOwn(chartTypes,block.chart) ? block.chart : 'line';
+        const first = rows[0];
+        const labels = first.series.map(p => p.label);
+        if (!labels.length) return null;
+        if (rows.length > 4) issues.push('Escolha até quatro séries por gráfico.');
+        if (rows.some(r => r.format.unit !== first.format.unit || r.format.scale !== first.format.scale)) {
+            issues.push('Use a mesma unidade e escala nas séries de um gráfico.');
+            return null;
+        }
+        if (type === 'combo' && rows.length === 1 && !(block.target && first.target !== null)) {
+            issues.push('O gráfico combinado precisa de duas séries ou de uma meta cadastrada.');
+        }
+        const format = {...first.format,precision:Math.max(...rows.map(r => r.format.precision))};
+        const colors = [color,...seriesColors.filter(c => c !== color)].slice(0,4);
+        const series = rows.slice(0,4).map((r,index) => ({
+            name:r.name, values:r.series.map(p => p.raw), color:colors[index],
+            kind:type === 'combo' ? (index ? 'line' : 'bar') : type,
+        }));
+        if (type === 'donut') {
+            const values = rows.map(r => r.current.raw);
+            const labels = rows.map(r => r.name);
+            if (rows.length === 1 && format.unit === '%') {
+                const total = format.scale === 'fraction' ? 1 : 100;
+                if (values[0] !== null && values[0] <= total) {
+                    values.push(total-values[0]);
+                    labels.splice(0,1,'Realizado','Restante até 100%');
+                    colors[1] = '#A8B7C7';
+                }
+            }
+            if (labels.length < 2 || values.some(v => v === null || v < 0) || !Number.isFinite(values.reduce((a,b) => a+b,0)) || !values.some(v => v > 0)) {
+                issues.push('Rosca requer categorias com valores presentes e não negativos ou um percentual entre 0 e 100%.');
+                return null;
+            }
+            return {type,labels,series:[{name:first.name,values,kind:type,color}],colors,format,
+                showValues:Boolean(block.labels),title:clean(block.title) || compactTitle(first.name)};
+        }
+        const stacked = ['stackedArea','stackedBar','stackedHorizontal'].includes(type);
+        if (block.target && !stacked) {
+            rows.slice(0,4).forEach((row,index) => {
+                if (row.target === null) return;
+                series.push({name:rows.length === 1 ? 'Meta' : 'Meta · ' + row.name,
+                    values:labels.map(() => row.target), color:rows.length === 1 ? '#87631B' : colors[index],
+                    kind:type === 'horizontal' ? 'horizontal' : 'line', target:true});
+            });
+        }
+        if (block.target && stacked && rows.some(row => row.target !== null)) {
+            issues.push('Desative as metas no gráfico empilhado ou escolha outro tipo de gráfico.');
+        }
+        if (block.labels && (labels.length > 8 || rows.length > 1)) {
+            issues.push('Para exibir rótulos numéricos, use até oito competências e uma série de resultados.');
+        }
+        const labelDecimals = Math.max(0,...series[0].values.map(raw => decimalCount(raw,format)));
+        return {type,labels,series,colors,format,labelDecimals,showValues:Boolean(block.labels),...plotData(labels,series,stacked,format),
+            title:clean(block.title) || (rows.length === 1 ? compactTitle(first.name) : chartTypes[type])};
+    }
+
+    function plotData(labels,series,stacked,format) {
+        const layers = labels.map((_,i) => {
+            let positive = 0, negative = 0;
+            return series.map(s => {
+                const value = s.values[i];
+                if (value === null) return null;
+                const base = stacked ? (value >= 0 ? positive : negative) : 0;
+                const end = base+value;
+                if (stacked && value >= 0) positive = end;
+                if (stacked && value < 0) negative = end;
+                return {value,base,end};
+            });
+        });
+        const limits = layers.flat().filter(Boolean).map(p => p.end);
+        if (!limits.length) return {layers,axis:null};
+        const low = Math.min(0,...limits), high = Math.max(0,...limits);
+        const span = high-low || (format.scale === 'fraction' ? 0.01 : 1);
+        if (!Number.isFinite(span)) return {layers,axis:null};
+        const smallest = 10**-(format.precision+(format.scale === 'fraction' ? 2 : 0));
+        const step = Math.max(smallest,10**Math.floor(Math.log10(span/4)));
+        const spacing = [1,2,5,10].map(n => n*step).find(n => span/n <= 5) || step;
+        const minimum = Math.floor(low/spacing)*spacing;
+        const maximum = Math.max(minimum+spacing,Math.ceil(high/spacing)*spacing);
+        return {layers,axis:{minimum,maximum,spacing}};
+    }
+
+    function build(page, source, measure) {
+        const format = formats[page.orientation] || formats.landscape;
+        const {width,height} = format;
+        const font = fonts.includes(page.font) ? page.font : fonts[0];
+        const accent = accents[page.accent] || accents.blue;
+        const scene = {format,font,items:[],issues:[],indicators:[],charts:[],title:clean(page.title) || 'One Page Report'};
+        const {items,issues} = scene;
+        const rect = (x,y,w,h,fill,stroke) => items.push({kind:'rect',x,y,w,h,fill,stroke});
+        const text = (copy,x,y,w,h,size,options = {}) => {
+            const full = clean(copy);
+            if (!full) return;
+            const limit = options.lines || 1;
+            const words = full.split(' ');
+            const lines = [];
+            let line = '';
+            const fits = s => measure(s,size,font,options.bold) <= w-5;
+            for (const word of words) {
+                if (fits(line ? line+' '+word : word)) line = line ? line+' '+word : word;
+                else if (line) { lines.push(line); line = word; }
+                else { line = word; }
+            }
+            if (line) lines.push(line);
+            const needsShortening = lines.length > limit || lines.some(l => !fits(l));
+            const result = lines.slice(0,limit).map((l,index) => {
+                if (fits(l) && (index !== limit-1 || lines.length <= limit)) return l;
+                const letters = Array.from(l);
+                while (letters.length && !fits(letters.join('')+'…')) letters.pop();
+                return letters.join('').trimEnd()+'…';
+            });
+            if (needsShortening && options.guard) issues.push(options.guard);
+            items.push({kind:'text',x,y,w,h,size,color:palette.ink,...options,full,text:result.join('\n')});
+        };
+
+        const byKey = new Map(source.items.map(i => [i.key,i]));
+        const pagePoints = period(source,page);
+        const reports = [];
+        const notes = {attention:[],actions:[]};
+        if (clean(page.milestones)) notes.actions.push(clean(page.milestones));
+        for (const block of page.blocks) {
+            if (block.type === 'note' || block.type === 'text') {
+                if (clean(block.text)) notes[block.type === 'note' && block.tone === 'attention' ? 'attention' : 'actions']
+                    .push([clean(block.title),clean(block.text)].filter(Boolean).join(' · '));
+                continue;
+            }
+            if (clean(block.note)) notes.actions.push(clean(block.note));
+            const keys = block.type === 'table' ? block.indicators : [block.indicator,...(block.type === 'chart' ? block.indicators ?? [] : [])];
+            const unique = [...new Set((keys ?? []).filter(Boolean))];
+            const points = period(source,page,block);
+            if (!unique.length || unique.some(key => !byKey.has(key))) issues.push('Revise os blocos com indicadores indisponíveis ou sem seleção.');
+            if (!points.length) issues.push('Revise as competências dos blocos de dados.');
+            const rows = unique.filter(key => byKey.has(key)).map(key => canonical(byKey.get(key),points));
+            if (!rows.length || !points.length) continue;
+            if (block.type !== 'chart') {
+                for (const row of rows) reports.push({...row, title:block.type === 'kpi' ? clean(block.title) : '',showTarget:block.target,showComparison:block.comparison});
+            } else {
+                for (const row of rows) {
+                    if (!reports.some(r => r.key === row.key && r.current.index === row.current.index)) {
+                        reports.push({...row,title:'',showTarget:block.target,showComparison:true,fromChart:true});
+                    }
+                }
+                const chart = chartData(block,rows,accent,issues);
+                if (chart) scene.charts.push(chart);
+            }
+        }
+        scene.indicators = reports.filter(r => !r.fromChart || !reports.some(other => !other.fromChart && other.key === r.key && other.current.index === r.current.index));
+        const rows = scene.indicators;
+        if (rows.length > 12) issues.push('Selecione até 12 resultados para a grade de indicadores.');
+        if (scene.charts.length > 3) issues.push('Selecione até três gráficos por One Page.');
+        const sectors = [...new Set(rows.map(r => r.sector).filter(Boolean))];
+        const range = pagePoints.length ? pagePoints[0].label + (pagePoints.length > 1 ? ' a ' + pagePoints.at(-1).label : '') : 'Competência indisponível';
+        const margin = 32, gap = 18, available = width - margin*2;
+        rect(0,0,width,height,'#FFFFFF');
+        rect(0,0,width,112,palette.navy);
+        rect(0,112,width,6,palette.yellow);
+        text('One Page Report',margin,12,355,51,43,{bold:true,color:'#FFFFFF'});
+        text(range,margin,71,355,30,23,{bold:true,color:palette.yellow});
+        const headingWidth = width-414-(page.programLogo ? 420 : 275);
+        text(scene.title,414,15,headingWidth,47,39,{bold:true,color:'#FFFFFF',guard:'Encurte o título da página.'});
+        text(clean(page.subtitle) || (sectors.length === 1 ? sectors[0] : 'Segurança Viária'),414,70,headingWidth,29,23,
+            {color:'#E5EEF6',guard:'Encurte o nome do setor ou programa.'});
+        rect(width-254,14,222,83,'#FFFFFF');
+        items.push({kind:'image',x:width-247,y:19,w:208,h:73,role:'brand'});
+        if (page.programLogo) items.push({kind:'image',x:width-405,y:19,w:143,h:73,role:'program',src:page.programLogo,backdrop:true});
+
+        const bodyY = 139, footerY = 921, bodyH = footerY-bodyY-gap;
+        const leftW = scene.charts.length ? Math.round((available-gap)*0.32) : available;
+        const shown = rows.slice(0,12);
+        const cols = shown.length === 1 ? 1 : scene.charts.length ? 2 : shown.length > 8 ? 4 : shown.length > 4 ? 3 : 2;
+        const rowCount = Math.max(1,Math.ceil(shown.length/cols));
+        const tileW = Math.min(440,(leftW-(cols-1)*12)/cols);
+        const tileH = Math.min(176,(bodyH-(rowCount-1)*12)/rowCount);
+        const many = rowCount >= 5;
+        shown.forEach((row,index) => {
+            const x = margin + (tileW+12)*(index%cols);
+            const y = bodyY + (tileH+12)*Math.floor(index/cols);
+            const pad = 13, inner = tileW-pad*2, color = palette[row.status];
+            rect(x,y,tileW,tileH,palette.panel,palette.border);
+            rect(x,y,5,tileH,row.status === 'muted' ? palette.border : color);
+            const name = row.title || compactTitle(row.name);
+            text(name,x+pad,y+7,inner,46,19,{bold:true,lines:2});
+            const meta = [];
+            if (row.showTarget) meta.push(row.targetText ? 'Meta '+row.targetText : row.rawTarget === 0 ? 'Meta zero a confirmar' : 'Sem meta cadastrada');
+            if (row.showComparison && signedDelta(row)) meta.push('Anterior '+signedDelta(row));
+            const datesDiffer = row.current.index !== pagePoints.at(-1)?.index;
+            if (datesDiffer) meta.push(row.current.label);
+            const size = many ? 31 : 42;
+            const showValue = row.current.formatted;
+            const valueSize = Math.min(size,Math.floor(size*(inner-6)/Math.max(1,measure(showValue,size,font,true))));
+            text(showValue,x+pad,y+(many ? 48 : 53),inner,48,Math.max(23,valueSize),
+                {bold:true,color,guard:'Há um valor de indicador longo demais para o espaço disponível.'});
+            text(meta.join(' · '),x+pad,y+(many ? 83 : 104),inner,many ? 34 : 48,15,
+                {lines:2,color:palette.muted,guard:'Há detalhes de indicador longos demais para os cards. Reduza a seleção ou desative detalhes opcionais.'});
+        });
+        if (!shown.length) text('Adicione indicadores ou gráficos para montar o relatório.',margin,185,available,60,30,{color:palette.muted});
+
+        const rightX = margin+leftW+gap, rightW = available-leftW-gap;
+        const charts = scene.charts.slice(0,3);
+        const donutOnly = charts.every(c => c.type === 'donut');
+        const largeIndex = charts.length === 3
+            ? charts.reduce((best,c,i) => c.type !== 'donut' && (charts[best].type === 'donut' || c.labels.length >= charts[best].labels.length) ? i : best,0)
+            : -1;
+        const top = charts.filter((_,i) => i !== largeIndex);
+        function placeChart(chart,x,y,w,h) {
+            rect(x,y,w,h,'#FFFFFF',palette.border);
+            const unit = chart.format.unit;
+            const heading = chart.title + (unit && unit !== 'Qtd' ? ' · ' + unit : '');
+            text(heading,x+16,y+12,w-32,36,25,{bold:true});
+            const legend = chart.type === 'donut' ? chart.labels.map((label,i) => ({
+                name:label + (chart.showValues ? ' · '+valueText(chart.series[0].values[i],chart.format) : ''),color:chart.colors[i],
+            }))
+                : chart.series.length > 1 ? chart.series : [];
+            const legendRows = legend.length ? Math.ceil(legend.length/2) : 0;
+            const legendY = y+h-14-legendRows*23;
+            if (chart.showValues && chart.type !== 'donut') {
+                const horizontal = ['horizontal','stackedHorizontal'].includes(chart.type);
+                const slot = (horizontal ? legendY-y-105 : (w-24)*0.85)/chart.labels.length;
+                const maxLabel = horizontal ? 20 : Math.max(0,...chart.series[0].values.filter(value => value !== null)
+                    .map(value => measure(valueText(value,chart.format,true,chart.labelDecimals),17,font)));
+                if (maxLabel+4 > slot) issues.push('Os rótulos de um gráfico excedem o espaço. Reduza o período ou desative os rótulos.');
+            }
+            items.push({kind:'chart',x:x+12,y:y+50,w:w-24,h:legendY-y-53,chart});
+            const legendW = (w-36)/2;
+            legend.forEach((s,i) => {
+                const lx = x+18+legendW*(i%2), ly = legendY+Math.floor(i/2)*23;
+                rect(lx,ly+6,12, s.target ? 3 : 12,s.color);
+                text(s.target && s.name === 'Meta' ? 'Meta · '+valueText(s.values[0],chart.format) : s.name,
+                    lx+18,ly,legendW-25,23,17,{color:palette.muted});
+            });
+        }
+        if (charts.length === 1) placeChart(charts[0],rightX,bodyY,rightW,bodyH);
+        else if (charts.length === 2 && !donutOnly && charts.every(c => c.type !== 'donut')) {
+            const h = (bodyH-gap)/2;
+            charts.forEach((chart,i) => placeChart(chart,rightX,bodyY+i*(h+gap),rightW,h));
+        } else if (charts.length > 1) {
+            const w = (rightW-gap)/2, topH = charts.length === 3 ? Math.round((bodyH-gap)*0.44) : bodyH;
+            top.forEach((chart,i) => placeChart(chart,rightX+i*(w+gap),bodyY,w,topH));
+            if (largeIndex >= 0) placeChart(charts[largeIndex],rightX,bodyY+topH+gap,rightW,bodyH-topH-gap);
+        }
+
+        const aiLines = analysisLines(page.analysis,rows);
+        const alertRows = rows.filter(r => r.status === 'bad' || r.status === 'alert' || r.current.missing)
+            .sort((a,b) => Number(b === aiLines.priority)-Number(a === aiLines.priority));
+        const attention = alertRows.length ? alertRows.slice(0,2).map(r =>
+            compactText(compactTitle(r.name),42)+' · '+(r.current.missing ? 'Sem dado' : r.status === 'bad' ? 'Meta não atingida' : 'Piora em relação ao mês anterior')).join(' | ')
+            + (alertRows.length > 2 ? ' · +' + (alertRows.length-2) + ' nos cards' : '') : '';
+        const targets = rows.filter(r => r.showTarget && r.target !== null);
+        const registered = targets.length ? targets.slice(0,2).map(r => compactText(compactTitle(r.name),34)+' '+r.targetText).join(' | ')
+            + (targets.length > 2 ? ' · +' + (targets.length-2) + ' nos cards' : '') : '';
+        const footerW = (available-gap)/2;
+        [[margin,'PONTOS DE ATENÇÃO',attention,notes.attention,''],
+            [margin+footerW+gap,'METAS E AÇÕES',registered ? 'Metas cadastradas · '+registered : '',notes.actions,aiLines.actions]]
+            .forEach(([x,label,summary,manual,analysis]) => {
+                rect(x,footerY,footerW,127,palette.panel,palette.border);
+                rect(x,footerY,footerW,5,palette.yellow);
+                text(label,x+15,footerY+12,footerW-30,30,23,{bold:true,color:palette.navy});
+                const content = [summary,...manual,analysis].filter(Boolean).join(' • ');
+                text(content || '—',x+15,footerY+47,footerW-30,70,18,{lines:3,
+                    guard:manual.length ? 'Encurte os textos do rodapé para caberem em até três linhas por bloco.' : undefined});
+            });
+        scene.issues = [...new Set(issues)];
+        return scene;
+    }
+
+    function analysisLines(analysis, rows) {
+        const outputs = {priority:null,actions:''};
+        for (const fact of Array.isArray(analysis) ? analysis : []) {
+            const row = rows.find(r => r.key === fact.key);
+            if (!row) continue;
+            const name = compactText(compactTitle(row.name),42);
+            if (!outputs.priority && (fact.signal === 'missing' && row.current.missing ||
+                fact.signal === 'target' && row.targetGap < 0 || fact.signal === 'trend' && row.trend === -1)) outputs.priority = row;
+            if (!outputs.actions && fact.action === 'verify' && row.current.missing) outputs.actions = 'Ação sugerida · Validar a atualização de '+name;
+            if (!outputs.actions && fact.action === 'investigate' && (row.targetGap < 0 || row.trend === -1)) outputs.actions = 'Ação sugerida · Apurar o desvio de '+name;
+            if (!outputs.actions && fact.action === 'monitor' && !row.current.missing) outputs.actions = 'Ação sugerida · Acompanhar '+name+' na próxima competência';
+        }
+        return outputs;
+    }
+
+    globalThis.OnePageModel = {formats,fonts,chartTypes,palette,valueText,decimalCount,officeFormat,competency,period,canonical,build};
+})();
+

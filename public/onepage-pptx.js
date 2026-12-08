@@ -12,15 +12,7 @@
         return library;
     }
 
-    function color(value) {
-        if (/^#[0-9a-f]{6}$/i.test(value)) return {color:value.slice(1)};
-        const parts = value?.match(/^rgba?\(([^)]+)\)$/)?.[1].split(',').map(Number);
-        if (!parts || parts[3] === 0) return null;
-        const hex = parts.slice(0,3).map(channel => channel.toString(16).padStart(2,'0')).join('');
-        return {color:hex,...(parts.length===4?{transparency:Math.round((1-parts[3])*100)}:{})};
-    }
-
-    async function compatiblePowerPoint(file) {
+    async function compatiblePowerPoint(file, models) {
         // PptxGenJS 4.0.1 emits independent table IDs and some out-of-order chart elements.
         const zip = await window.JSZip.loadAsync(file);
         const slidePath = 'ppt/slides/slide1.xml';
@@ -33,166 +25,200 @@
         // because reordering it to match the schema triggers repair in desktop PowerPoint.
         zip.file(rootPath,presentation.replace(/<p:notesMasterIdLst>[\s\S]*?<\/p:notesMasterIdLst>/,''));
         const namespace = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
-        for (const path of Object.keys(zip.files).filter(name=>/^ppt\/charts\/chart\d+\.xml$/.test(name))) {
+        const chartIds = Object.keys(zip.files).flatMap(path => {
+            const match = path.match(/^ppt\/charts\/chart(\d+)\.xml$/);
+            return match ? [Number(match[1])] : [];
+        }).sort((a,b) => a-b);
+        if (chartIds.length !== models.length) throw Error('O PowerPoint não contém todos os gráficos selecionados.');
+        for (const [index, model] of models.entries()) {
+            const chartId = chartIds[index];
+            const path = 'ppt/charts/chart'+chartId+'.xml';
             const xml = new DOMParser().parseFromString(await zip.file(path).async('string'),'application/xml');
+            const format = window.OnePageModel.officeFormat(model.format);
+            const cells = new Map();
+            for (const series of xml.getElementsByTagNameNS(namespace,'ser')) {
+                const index = Number(series.getElementsByTagNameNS(namespace,'idx')[0].getAttribute('val'));
+                const values = model.series[index].values;
+                const range = series.getElementsByTagNameNS(namespace,'val')[0];
+                const [column,start] = range.getElementsByTagNameNS(namespace,'f')[0].textContent.match(/\$([A-Z]+)\$(\d+)/).slice(1);
+                const cache = range.getElementsByTagNameNS(namespace,'numCache')[0];
+                const existing = cache.getElementsByTagNameNS(namespace,'formatCode')[0];
+                const formatCode = existing ?? xml.createElementNS(namespace,'c:formatCode');
+                formatCode.textContent = format;
+                if (!existing) cache.prepend(formatCode);
+                // The combined-chart XLSX writer omits zero. Populate both Office
+                // representations from the same raw series and leave nulls blank.
+                Array.from(cache.getElementsByTagNameNS(namespace,'pt')).forEach(point => point.remove());
+                values.forEach((raw,offset) => {
+                    cells.set(column+(Number(start)+offset),raw);
+                    if (raw === null) return;
+                    const point = xml.createElementNS(namespace,'c:pt');
+                    point.setAttribute('idx',String(offset));
+                    const v = xml.createElementNS(namespace,'c:v');
+                    v.textContent = String(raw);
+                    point.append(v);
+                    cache.append(point);
+                });
+            }
             for (const axis of xml.getElementsByTagNameNS(namespace,'catAx')) {
                 const labels = axis.getElementsByTagNameNS(namespace,'noMultiLvlLbl')[0];
                 for (const skip of Array.from(axis.children).filter(el=>['tickLblSkip','tickMarkSkip'].includes(el.localName))) {
                     if (labels) axis.insertBefore(skip,labels);
                 }
             }
-            for (const type of ['lineChart','barChart']) {
+            for (const type of ['lineChart','barChart','areaChart']) {
                 for (const chart of xml.getElementsByTagNameNS(namespace,type)) {
                     Array.from(chart.children).filter(el=>el.localName==='axId').slice(2).forEach(el=>el.remove());
-                    if (type !== 'lineChart') continue;
-                    if (!chart.getElementsByTagNameNS(namespace,'grouping').length) {
+                    if (type !== 'barChart' && !chart.getElementsByTagNameNS(namespace,'grouping').length) {
                         const grouping = xml.createElementNS(namespace,'c:grouping');
                         grouping.setAttribute('val','standard');
                         chart.prepend(grouping);
                     }
-                    Array.from(chart.getElementsByTagNameNS(namespace,'invertIfNegative')).forEach(el=>el.remove());
+                    if (type !== 'barChart') Array.from(chart.getElementsByTagNameNS(namespace,'invertIfNegative')).forEach(el=>el.remove());
                     for (const series of chart.getElementsByTagNameNS(namespace,'ser')) {
-                        const marker = Array.from(series.children).find(el=>el.localName==='marker');
+                        const children = Array.from(series.children);
+                        const marker = children.find(el=>el.localName==='marker');
                         const following = Array.from(series.children).find(el=>['dPt','dLbls','trendline','errBars','cat','val','smooth'].includes(el.localName));
                         if (marker && following) series.insertBefore(marker,following);
+                        const dataLabels = children.find(el => el.localName === 'dLbls');
+                        if (dataLabels) children.filter(el => el.localName === 'dPt').forEach(el => series.insertBefore(el,dataLabels));
                     }
                 }
             }
             zip.file(path,new XMLSerializer().serializeToString(xml));
+            const relPath = 'ppt/charts/_rels/chart'+chartId+'.xml.rels';
+            const rel = await zip.file(relPath).async('string');
+            const workbookPath = 'ppt/embeddings/'+rel.match(/Target="\.\.\/embeddings\/([^"]+\.xlsx)"/)[1];
+            zip.file(workbookPath,await formatWorkbook(await zip.file(workbookPath).async('arraybuffer'),model.format,cells));
         }
         return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
     }
 
-    async function build(paper, charts) {
+    async function formatWorkbook(file,format,values) {
+        const workbook = await window.JSZip.loadAsync(file);
+        const stylesPath = 'xl/styles.xml', sheetPath = 'xl/worksheets/sheet1.xml';
+        const styles = await workbook.file(stylesPath).async('string');
+        const sheet = await workbook.file(sheetPath).async('string');
+        const codes = Array.from({length:format.precision+1},(_,i) =>
+            window.OnePageModel.officeFormat(format,i).replaceAll('&','&amp;').replaceAll('"','&quot;'));
+        const cells = '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+            '<cellXfs count="'+(codes.length+1)+'"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+            codes.map((_,i) => '<xf numFmtId="'+(164+i)+'" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>').join('')+'</cellXfs>'+
+            '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>';
+        workbook.file(stylesPath,styles.replace(/<numFmts.*?<\/numFmts>/,
+            '<numFmts count="'+codes.length+'">'+codes.map((code,i) =>
+                '<numFmt numFmtId="'+(164+i)+'" formatCode="'+code+'"/>').join('')+'</numFmts>').replace('<dxfs',cells+'<dxfs'));
+        const adjusted = sheet.replace(/<c r="([A-Z]+\d+)"(?: t="n")?(?:><v>[^<]*<\/v><\/c>|\/>)/g,
+            (cell,address) => {
+                if (!values.has(address)) return cell;
+                const raw = values.get(address);
+                values.delete(address);
+                return raw === null ? '<c r="'+address+'"/>' : '<c r="'+address+'" s="'+
+                    (window.OnePageModel.decimalCount(raw,format)+1)+'"><v>'+raw+'</v></c>';
+            });
+        if ([...values.values()].some(value => value !== null)) throw Error('A planilha do gráfico está incompleta.');
+        workbook.file(sheetPath,adjusted);
+        return workbook.generateAsync({type:'arraybuffer'});
+    }
+
+    const hex = value => value.slice(1);
+    async function imageData(item) {
+        const render = window.OnePageRender;
+        const image = await render.loadImage(item.src || render.brand);
+        const box = render.imageBounds(item,image);
+        const canvas = document.createElement('canvas');
+        const width = image.naturalWidth ?? image.width, height = image.naturalHeight ?? image.height;
+        const ratio = Math.min(1,1024/Math.max(width,height));
+        canvas.width = Math.max(1,Math.round(width*ratio));
+        canvas.height = Math.max(1,Math.round(height*ratio));
+        canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+        return {...box,data:canvas.toDataURL('image/png')};
+    }
+
+    function addNativeChart(pptx,slide,item,box,font,toPoint) {
+        const {chart} = item;
+        const {officeFormat,decimalCount} = window.OnePageModel;
+        const format = officeFormat(chart.format,chart.labelDecimals ?? chart.format.precision);
+        const axisFormat = chart.axis ? officeFormat(chart.format,decimalCount(chart.axis.spacing,chart.format)) : format;
+        const fontSize = toPoint(17);
+        const common = {
+            ...box,showLegend:false,showTitle:false,showPercent:false,showCatName:false,showSerName:false,
+            showValue:chart.showValues && chart.type !== 'donut',displayBlanksAs:'gap',
+            catAxisLabelFontFace:font,valAxisLabelFontFace:font,legendFontFace:font,dataLabelFontFace:font,
+            catAxisLabelFontSize:fontSize,valAxisLabelFontSize:fontSize,legendFontSize:fontSize,dataLabelFontSize:fontSize,
+            catAxisLabelColor:'475A70',valAxisLabelColor:'475A70',dataLabelColor:'192D47',
+            dataLabelFormatCode:format,valAxisLabelFormatCode:axisFormat,chartColors:chart.colors.map(hex),
+            catAxisLabelFrequency:Math.max(1,Math.ceil(chart.labels.length/Math.max(1,Math.floor(item.w/105)))),
+            valGridLine:{color:'CCD7E3',size:0.6},lineSize:1.7,lineDataSymbol:'circle',lineDataSymbolSize:3,
+            barDir:['horizontal','stackedHorizontal'].includes(chart.type) ? 'bar' : 'col',
+            catAxisLabelPos:'low',catAxisOrientation:['horizontal','stackedHorizontal'].includes(chart.type) ? 'maxMin' : 'minMax',
+            showMarker:false,
+            ...(chart.axis ? {valAxisMinVal:chart.axis.minimum,valAxisMaxVal:chart.axis.maximum,valAxisMajorUnit:chart.axis.spacing} : {}),
+        };
+        const data = s => ({name:s.name,labels:[...chart.labels],values:[...s.values]});
+        if (chart.type === 'donut') {
+            slide.addChart(pptx.ChartType.doughnut,chart.series.map(data),{...common,holeSize:62,firstSliceAng:0});
+            return;
+        }
+        const nativeType = {area:pptx.ChartType.area,stackedArea:pptx.ChartType.area,bar:pptx.ChartType.bar,
+            stackedBar:pptx.ChartType.bar,stackedHorizontal:pptx.ChartType.bar,horizontal:pptx.ChartType.bar,line:pptx.ChartType.line};
+        const groups = new Map();
+        for (const s of chart.series) {
+            const key = s.target && s.kind === 'line' ? 'target' : s.kind;
+            if (!groups.has(key)) groups.set(key,{type:nativeType[s.kind],data:[],options:{
+                chartColors:[],barDir:common.barDir,barGrouping:['stackedArea','stackedBar','stackedHorizontal'].includes(s.kind) ? 'stacked' : undefined,
+                ...(key === 'target' ? {lineDash:'dash',lineDataSymbol:'none',showValue:false} : {}),
+            }});
+            const group = groups.get(key);
+            group.data.push(data(s));
+            group.options.chartColors.push(hex(s.color));
+        }
+        const native = [...groups.values()];
+        if (native.length === 1) {
+            const [group] = native;
+            slide.addChart(group.type,group.data,{...common,...group.options});
+        } else slide.addChart(native,common);
+    }
+
+    async function build(scene, fidelity = false) {
         await load();
         const pptx = new window.PptxGenJS();
-        const horizontal = paper.dataset.orientation === 'landscape';
-        const dimensions = horizontal ? {width:40/3,height:7.5} : {width:7.5,height:7.5*297/210};
-        pptx.defineLayout({name:'ONEPAGE',...dimensions});
-        pptx.layout = 'ONEPAGE';
+        const {width,inches,heightInches = 7.5} = scene.format;
+        if (scene.format === window.OnePageModel.formats.landscape) pptx.layout = 'LAYOUT_WIDE';
+        else {
+            pptx.defineLayout({name:'ONEPAGE',width:inches,height:heightInches});
+            pptx.layout = 'ONEPAGE';
+        }
         pptx.author = 'Dashboard D’Granel';
-        pptx.title = paper.querySelector('h2').textContent;
+        pptx.title = scene.title;
         pptx.lang = 'pt-BR';
+        pptx.theme = {headFontFace:scene.font,bodyFontFace:scene.font,lang:'pt-BR'};
         const slide = pptx.addSlide();
-        const root = paper.getBoundingClientRect();
-        const height = Math.max(root.height,paper.scrollHeight);
-        const scale = Math.min(dimensions.width/root.width,dimensions.height/height);
-        const xOffset = (dimensions.width-root.width*scale)/2;
-        const yOffset = (dimensions.height-height*scale)/2;
-        const accent = color(getComputedStyle(paper).getPropertyValue('--op-paper-accent').trim())?.color ?? '174D92';
-        slide.background = {color:horizontal?'0B1935':'FFFFFF'};
-        const pt = pixels => pixels * scale * 72;
-        function bounds(el) {
-            const rect = el.getBoundingClientRect();
-            return {x:xOffset+(rect.left-root.left)*scale,y:yOffset+(rect.top-root.top)*scale,w:rect.width*scale,h:rect.height*scale};
-        }
-        function panel(el, kind) {
-            const css = getComputedStyle(el);
-            const fill = color(css.backgroundColor);
-            const border = color(css.borderColor);
-            const thickness = parseFloat(css.borderTopWidth);
-            const box = bounds(el);
-            if (fill || (border && thickness)) slide.addShape(kind,{
-                ...box, fill:fill??{color:'FFFFFF',transparency:100},
-                line:border&&thickness?{...border,width:pt(thickness)}:{transparency:100},
-            });
-            if (parseFloat(css.borderLeftWidth) > thickness) {
-                const stripe = color(css.borderLeftColor);
-                if (stripe) slide.addShape(pptx.ShapeType.rect,{...box,w:parseFloat(css.borderLeftWidth)*scale,fill:stripe,line:{transparency:100}});
-            }
-        }
-        function label(el, override = {}) {
-            const text = el.textContent.trim();
-            if (!text) return;
-            const css = getComputedStyle(el);
-            const box = bounds(el);
-            slide.addText(text,{
-                ...box, h:Math.max(box.h,parseFloat(css.fontSize)*scale*1.22),
-                fontFace:'Aptos',fontSize:pt(parseFloat(css.fontSize)),bold:Number(css.fontWeight)>=600,
-                color:color(css.color)?.color, align:['right','center'].includes(css.textAlign)?css.textAlign:'left',
-                margin:0, valign:'top', fit:'shrink', breakLine:false, ...override,
-            });
-        }
-        function table(el) {
-            const rows = Array.from(el.rows);
-            if (!rows.length) return;
-            const rowH = rows.map(row => bounds(row).h);
-            const body = rows.map((row,index) => Array.from(row.cells,cell => {
-                const css = getComputedStyle(cell);
-                return {
-                    text:Array.from(cell.childNodes,child => child.nodeName==='SMALL'?'\n'+child.textContent:child.textContent).join('').trim(),
-                    options:{bold:index===0||cell.tagName==='TH',color:color(css.color)?.color,
-                        fill:color(css.backgroundColor)??{color:horizontal?(index===0?'142544':'253958'):(index===0?'EDF3FA':'FFFFFF')},
-                        align:css.textAlign, valign:'ctr'},
-                };
-            }));
-            slide.addTable(body,{
-                ...bounds(el),colW:Array.from(rows[0].cells,cell=>bounds(cell).w),rowH,autoPage:false,
-                fontFace:'Aptos',fontSize:pt(parseFloat(getComputedStyle(el).fontSize)),margin:[1,2,1,2],
-                border:{type:'solid',color:horizontal?'405573':'DEE6F2',pt:0.5},
-            });
-        }
-        function chart(el, data) {
-            const box = bounds(el);
-            const axis = horizontal ? 'D9E5F9' : '435572';
-            if (data.type==='donut') {
-                slide.addChart(pptx.ChartType.doughnut,[{name:data.name,labels:['Realizado','Restante até 100%'],values:[data.value,100-data.value]}],
-                    {...box,showLegend:false,showTitle:false,showPercent:false,showLabel:false,holeSize:76,
-                        chartColors:[accent,horizontal?'405573':'DEE6F2']});
-                // Texto legível no centro e dados editáveis na planilha do gráfico.
-                label(el.querySelector('strong'),{...box,align:'center',valign:'mid'});
-                return;
-            }
-            const series = {name:data.name,labels:data.labels,values:data.values};
-            const type = data.type==='bar' ? pptx.ChartType.bar : pptx.ChartType.line;
-            const common = {
-                ...box,barDir:'col',showLegend:false,showTitle:false,showValue:data.showValues,
-                displayBlanksAs:'gap', catAxisLabelColor:axis,valAxisLabelColor:axis,dataLabelColor:axis,
-                catAxisLabelFontSize:Math.max(5.5,pt(10)),valAxisLabelFontSize:Math.max(5.5,pt(10)),
-                catAxisLabelFrequency:String(Math.max(1,Math.ceil(data.labels.length/8))),
-                valGridLine:{color:horizontal?'405573':'DEE6F2',size:0.6},lineSize:1.6,
-                ...(type===pptx.ChartType.bar?{valAxisMinVal:Math.min(0,...data.values.filter(value=>value!==null),data.target??0)}:{}),
-            };
-            if (data.target!==null) {
-                slide.addChart([
-                    {type,data:[series],options:{chartColors:[accent]}},
-                    {type:pptx.ChartType.line,data:[{name:'Meta',labels:data.labels,values:data.labels.map(()=>data.target)}],
-                        options:{chartColors:[horizontal?'B1D5FF':'825008'],lineDash:'dash',showValue:false,lineDataSymbol:'none'}},
-                ],common);
-            } else slide.addChart(type,[series],{...common,chartColors:[accent]});
-        }
-        function visit(el) {
-            if (!el.getClientRects().length) return;
-            const data = charts.get(el);
-            if (data) {chart(el,data);return;}
-            if (el.tagName==='TABLE') {table(el);return;}
-            if (el.matches('.op-paper-header,.op-card,.op-paper-timeline,.op-callout,.op-target-track,.op-target-track > span')) {
-                panel(el,pptx.ShapeType.rect);
-            }
-            if (el.matches('.op-timeline-list')) {
-                const dots = Array.from(el.querySelectorAll('.op-timeline-dot'),bounds);
-                dots.forEach((dot,index) => {
-                    const next = dots[index+1];
-                    if (next && Math.abs(dot.y-next.y)<0.01) slide.addShape(pptx.ShapeType.line,{
-                        x:dot.x+dot.w/2,y:dot.y+dot.h/2,w:next.x-dot.x,h:0,line:{color:'8499BF',width:0.7},
-                    });
+        const scale = inches/width;
+        const toPoint = px => px*scale*72;
+        const bounds = ({x,y,w,h}) => ({x:x*scale,y:y*scale,w:w*scale,h:h*scale});
+        if (fidelity) {
+            const canvas = await window.OnePageRender.raster(scene);
+            slide.addImage({data:canvas.toDataURL('image/png'),x:0,y:0,w:inches,h:heightInches,altText:scene.title});
+        } else {
+            for (const item of scene.items) {
+                const box = bounds(item);
+                if (item.kind === 'rect') slide.addShape(pptx.ShapeType.rect,{
+                    ...box,fill:{color:hex(item.fill)},line:item.stroke ? {color:hex(item.stroke),width:0.5} : {transparency:100},
                 });
+                else if (item.kind === 'text') slide.addText(item.text,{
+                    ...box,fontFace:scene.font,fontSize:toPoint(item.size),bold:Boolean(item.bold),color:hex(item.color),
+                    margin:0,valign:'top',wrap:false,lang:'pt-BR',
+                });
+                else if (item.kind === 'image') {
+                    if (item.backdrop) slide.addShape(pptx.ShapeType.rect,{...box,fill:{color:'FFFFFF'},line:{transparency:100}});
+                    const img = await imageData(item);
+                    slide.addImage({...bounds(img),data:img.data,altText:item.role === 'brand' ? 'D’Granel' : 'Logotipo do programa'});
+                } else if (item.kind === 'chart') addNativeChart(pptx,slide,item,box,scene.font,toPoint);
             }
-            if (el.matches('.op-timeline-dot')) {panel(el,pptx.ShapeType.ellipse);return;}
-            if (el.matches('h2,h3,p,strong,footer,.op-paper-brand,.op-timeline-detail,.op-callout,.op-target-row > span:first-child')) {
-                const css=getComputedStyle(el);
-                const centered=el.closest('.op-timeline-list');
-                // Balões têm padding físico, calculado no mesmo sistema de coordenadas do slide.
-                const pad=parseFloat(css.paddingLeft)*scale;
-                label(el,el.matches('.op-callout')?{
-                    x:bounds(el).x+pad,y:bounds(el).y+parseFloat(css.paddingTop)*scale,w:bounds(el).w-2*pad,
-                }:centered?{align:'center'}:{});
-                return;
-            }
-            Array.from(el.children).forEach(visit);
         }
-        Array.from(paper.children).forEach(visit);
-        return compatiblePowerPoint(await pptx.write({outputType:'arraybuffer'}));
+        const charts = fidelity ? [] : scene.items.filter(i => i.kind === 'chart').map(i => i.chart);
+        return compatiblePowerPoint(await pptx.write({outputType:'arraybuffer'}),charts);
     }
     window.OnePagePptx = {build};
 })();

@@ -93,14 +93,8 @@ addEventListener('load',async()=>{
                 const ids=body.selection.ids;
                 assert(ids.length===2&&ids[0]===smokeReport.indicators[0].id&&ids[1]===smokeReport.indicators[1].id,'Seleção da OnePage com IA');
                 if(onepageFailure)return Response.json({success:false,error:'Montagem indisponível no teste'},{status:502});
-                const options={title:'',text:'',width:'full',chart:'line',tone:'neutral',target:false,comparison:false,labels:false};
                 return Response.json({success:true,snapshotUpdatedAt:smokeReport.snapshotUpdatedAt,composition:{
-                    title:'OnePage da reunião',subtitle:'Indicadores escolhidos',mode:'adjusted',blocks:[
-                        {...options,type:'kpi',width:'half',indicators:[ids[0]],comparison:true},
-                        {...options,type:'note',title:'Pauta',text:'Revisar a evolução na próxima reunião.',width:'half',indicators:[]},
-                        {...options,type:'chart',width:'half',indicators:[ids[1]],chart:'bar',target:true},
-                        {...options,type:'table',width:'half',indicators:ids},
-                    ],
+                    mode:'ai',analysis:[{id:ids[0],signal:'none',action:'monitor'}],
                 }});
             }
             assert(body.expectedReportBasis===smokeReport.basis,'Snapshot não vinculado');
@@ -164,6 +158,7 @@ addEventListener('load',async()=>{
         try{await exportManagementReport();}finally{window.requestAnimationFrame=scheduleFrame;}
         assert(logoLoaded&&downloaded,'Exportação do PDF com a logo: '+node('reportStatus').textContent);
         if(PdfProgress.dialog.open)PdfProgress.dialog.close();
+        for(const key of Object.keys(localStorage).filter(key=>key.startsWith('dgranel.onepage.v1.reviewer.'))) localStorage.removeItem(key);
         switchTab('onepage');
         const edit=(root,label,value)=>{
             const input=[...node(root).querySelectorAll('label')].find(item=>item.querySelector('span')?.textContent===label)?.querySelector('input, select, textarea');
@@ -175,72 +170,54 @@ addEventListener('load',async()=>{
         const add=label=>[...node('opAdd').querySelectorAll('button')].find(item=>item.textContent==='+ '+label).click();
         const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve));
         edit('opSettings','Título','Dados da operação');
-        edit('opSettings','Orientação','landscape');
+        edit('opSettings','Formato','landscape');
         add('Indicador');
         const indicators=()=>[...node('opInspector').querySelectorAll('select')].find(item=>item.options[0].textContent==='Selecione o indicador');
         edit('opInspector','Indicador',indicators().options[1].value);
-        edit('opInspector','Comparar com a competência anterior',true);
-        edit('opInspector','Exibir meta cadastrada',true);
-        edit('opInspector','Balão de observação','Conferir na reunião.');
+        edit('opInspector','Observação para o rodapé','Conferir na reunião.');
         add('Gráfico');
-        edit('opInspector','Indicador',indicators().options[1].value);
-        edit('opInspector','Tipo de gráfico','bar');
-        edit('opInspector','Exibir meta cadastrada',true);
-        const preview=node('opPreview');
         edit('opInspector','Indicador',indicators().options[4].value);
         edit('opInspector','Tipo de gráfico','donut');
+        edit('opInspector','Exibir valores no gráfico',true);
+        const preview=node('opPreview');
         await tick();
-        assert(preview.querySelector('.op-donut')?.textContent==='81%','Rosca percentual da competência final');
+        assert(preview.querySelector('canvas[role=img]')?.getAttribute('aria-label').includes('81%'),'Rosca percentual da competência final');
         edit('opInspector','Indicador',indicators().options[1].value);
         await tick();
-        assert(!preview.querySelector('.op-donut')&&preview.textContent.includes('A rosca requer'),'Rosca sem denominador percentual');
+        assert(!preview.querySelector('canvas')&&node('opLayoutStatus').textContent.includes('Rosca requer'),'Rosca sem denominador percentual');
         edit('opInspector','Tipo de gráfico','bar');
-        add('Tabela');
-        node('opInspector').querySelector('.op-indicator-list input').click();
-        add('Balão');
-        edit('opInspector','Título do bloco','Ponto de atenção');
+        edit('opInspector','Exibir valores no gráfico',false);
+        add('Ponto de atenção');
         edit('opInspector','Conteúdo','Acompanhar o próximo ciclo.');
-        edit('opInspector','Estilo do balão','attention');
-        node('opBlocks').querySelector('li:last-child button:nth-child(2)').click();
-        add('Texto');
+        add('Ação');
         edit('opInspector','Conteúdo','Próximos passos.');
         await tick();
-        assert(preview.querySelectorAll('.op-card').length===5&&preview.textContent.includes('Conferir na reunião.'),'Balão em indicador ou blocos ausentes');
-        assert(preview.querySelector('.op-paper').dataset.orientation==='landscape','Prévia horizontal');
-        assert([...node('opBlocks').children][2].textContent.includes('Ponto de atenção')&&
-            preview.querySelector('.op-paper-sidebar .op-card').dataset.tone==='attention','Ordem, coluna ou estilo do balão');
-        assert(preview.querySelectorAll('.op-timeline-list li').length===6&&preview.querySelector('.op-timeline-list [aria-current]').textContent==='Dez/2026','Faixa automática da OnePage');
-        assert(preview.querySelectorAll('.op-target-row').length===2,'Barras comparáveis de realizado e meta');
         const sheet=preview.querySelector('.op-paper');
-        assert(getComputedStyle(sheet).aspectRatio==='16 / 9','Proporção de apresentação horizontal');
-        edit('opSettings','Marcos da faixa superior','Revisão | Nov/2026\\nEntrega | Dez/2026');
-        edit('opInspector','Posição no painel','main');
-        await tick();
-        assert(preview.querySelectorAll('.op-timeline-list li').length===2&&preview.querySelector('.op-timeline-list').textContent.includes('Entrega'),'Marcos editáveis da OnePage');
-        assert(preview.querySelector('.op-paper-grid').textContent.includes('Próximos passos.'),'Posição do bloco no painel');
-        assert(preview.querySelector('.op-data-table tbody tr')&&preview.querySelector('.op-kpi-value').textContent===fmtVal(smokeReport.indicators[0].valores.at(-1)),'Tabela ou valor da competência');
-        assert(getComputedStyle(preview.querySelector('.op-data-table thead th')).color==='rgb(231, 239, 255)','Contraste do cabeçalho da tabela horizontal');
-        if(typeof Chart.version==='string')assert(preview.querySelector('.op-chart-image')?.src.startsWith('data:image/png'),'Gráfico OnePage não renderizado');
+        const box=sheet.getBoundingClientRect();
+        assert(sheet.scrollWidth===1920&&sheet.scrollHeight===1080&&Math.abs(box.width/box.height-16/9)<0.003,'Canvas horizontal');
+        assert(preview.querySelectorAll('canvas').length===1&&preview.textContent.includes('Conferir na reunião.')&&
+            preview.textContent.includes('Próximos passos.')&&preview.textContent.includes('Acompanhar o próximo ciclo.'),'Gráfico ou rodapé ausente');
+        node('opPreview').parentElement.querySelector('[data-op-zoom="0.25"]').click();
+        assert(preview.scrollWidth>preview.clientWidth,'Zoom da prévia');
+        node('opPreview').parentElement.querySelector('[data-op-zoom="0"]').click();
         const draftValues=currentData[0].valores;
+        const beforeDraft=preview.textContent;
         currentData[0].valores=draftValues.map(()=>9999);
         OnePage.refresh();
         await tick();
-        assert(preview.querySelector('.op-kpi-value').textContent===fmtVal(smokeReport.indicators[0].valores.at(-1)),'A OnePage usou valores ainda não sincronizados');
+        assert(preview.textContent===beforeDraft,'A One Page usou valores ainda não sincronizados');
         currentData[0].valores=draftValues;
         node('opPresent').click();
-        assert(node('opPresentation').open&&node('opPresentationPage').querySelector('.op-paper').dataset.orientation==='landscape'&&
-            node('opPresentationPage').textContent.includes('Dados da operação')&&!node('opPresentationPage').querySelector('button'),'Modo de apresentação horizontal');
+        assert(node('opPresentation').open&&node('opPresentationPage').textContent.includes('Dados da operação')&&
+            !node('opPresentationPage').querySelector('button'),'Modo de apresentação horizontal');
         node('opClose').click();
-        let printed=false;
-        const print=window.print;
-        window.print=()=>{
-            const host=node('opPrintHost');
-            printed=Boolean(host?.dataset.orientation==='landscape'&&host.querySelectorAll('.op-card').length===5&&host.textContent.includes('Dados da operação'));
-            dispatchEvent(new Event('afterprint'));
-        };
+        let onePagePdf;
+        reportDownloadBlob=(blob,name)=>{if(name.endsWith('.pdf'))onePagePdf=blob;};
         await node('opPrint').onclick();
-        window.print=print;
-        assert(printed,'Composição para impressão');
+        const pdfText=await onePagePdf?.text();
+        const mediaBox=pdfText?.match(/\\/MediaBox \\[0 0 ([\\d.]+) ([\\d.]+)\\]/);
+        assert(pdfText?.startsWith('%PDF')&&/\\/Count 1\\b/.test(pdfText)&&mediaBox&&Math.abs(+mediaBox[1]/+mediaBox[2]-16/9)<0.001,
+            'PDF widescreen de uma página · '+node('opExportStatus').textContent+' '+(mediaBox?.[0]??''));
         const originalId=node('opPages').value;
         node('opDuplicate').click();
         const copyId=node('opPages').value;
@@ -278,59 +255,61 @@ addEventListener('load',async()=>{
         await aiForm.onsubmit(new Event('submit'));
         await tick();
         assert(!aiDialog.open&&node('opPages').value!==originalId&&[...node('opPages').options].some(o=>o.value===originalId)&&
-            preview.querySelectorAll('.op-card').length===4&&preview.textContent.includes('Revisar a evolução')&&
-            preview.querySelector('.op-paper').dataset.orientation==='landscape','Composição da IA não criou página editável separada');
-        assert(document.querySelector('.workspace-toasts')?.textContent.includes('composição foi ajustada'),'Aviso de composição ajustada');
-        edit('opInspector','Título do bloco','Resultado para a reunião');
+            preview.querySelectorAll('canvas').length===1&&preview.textContent.includes('Ação sugerida'),
+            'Análise da IA não criou uma página editável separada');
+        edit('opSettings','Título','Resultado para a reunião');
         await tick();
-        assert(preview.textContent.includes('Resultado para a reunião'),'Bloco gerado pela IA não editável');
-        await tick();
-        assert(document.documentElement.scrollWidth<=innerWidth+2,'Rolagem horizontal na OnePage');
-        const portraitPptx=location.hash==='#onepage-pptx-portrait';
-        if(portraitPptx){
-            node('opPages').value=originalId;
-            node('opPages').dispatchEvent(new Event('change'));
-            edit('opSettings','Orientação','portrait');
-        }else if(location.hash!=='#onepage-print'){
-            add('Gráfico');
-            edit('opInspector','Título do bloco','Índice da operação');
-            edit('opInspector','Indicador',indicators().options[4].value);
-            edit('opInspector','Tipo de gráfico','donut');
-        }
-        const outputPptx=async()=>{
+        assert(preview.textContent.includes('Resultado para a reunião'),'Página gerada pela IA editável');
+        assert(document.documentElement.scrollWidth<=innerWidth+2,'Rolagem horizontal no editor');
+        const outputPptx=async(mode)=>{
             let file;
-            let errorStack;
-            const build=OnePagePptx.build;
-            OnePagePptx.build=async (...args)=>{try{return await build(...args);}catch(error){errorStack=error.stack;throw error;}};
             reportDownloadBlob=(blob,name)=>{if(name.endsWith('.pptx'))file=blob;};
-            await node('opPptx').onclick();
-            OnePagePptx.build=build;
-            assert(file?.size>4000&&node('opExportStatus').textContent.includes('iniciado'),'Falha no PowerPoint: '+node('opExportStatus').textContent+' '+(errorStack??''));
+            await node(mode==='fidelity'?'opFidelity':'opPptx').onclick();
+            assert(file?.size>4000&&node('opExportStatus').textContent.includes('iniciado'),'Falha no PowerPoint: '+node('opExportStatus').textContent);
             const zip=await JSZip.loadAsync(await file.arrayBuffer());
             const slide=await zip.file('ppt/slides/slide1.xml').async('string');
             const presentation=await zip.file('ppt/presentation.xml').async('string');
             const objectIds=[...slide.matchAll(/<p:cNvPr id="(\\d+)"/g)].map(match=>match[1]);
             const charts=Object.keys(zip.files).filter(path=>/^ppt\\/charts\\/chart\\d+.xml$/.test(path));
-            assert(slide.includes('<a:tbl>')&&slide.includes('<a:t>')&&!slide.includes('<p:pic>'),'Slide sem textos e tabela nativos');
-            assert(objectIds.length>10&&objectIds.length===new Set(objectIds).size,'IDs incompatíveis com o PowerPoint');
-            assert(!presentation.includes('<p:notesMasterIdLst>'),'Declaração de notas incompatível com o PowerPoint');
-            const shapes=Object.keys(zip.files).filter(path=>/^ppt\\/embeddings\\/.*\\.xlsx$/.test(path));
-            assert(charts.length>=1&&charts.length===shapes.length,'Gráficos sem planilha editável');
-            if(location.hash.startsWith('#onepage-pptx'))window.__onePagePptx=Array.from(new Uint8Array(await file.arrayBuffer()));
-        };
-        if(location.hash!=='#onepage-print')await outputPptx();
-        if(location.hash.startsWith('#onepage-print')||location.hash==='#onepage-preview'||location.hash.startsWith('#onepage-pptx')){
-            if(location.hash.startsWith('#onepage-print')){
-                if(location.hash==='#onepage-print'){
-                    node('opPages').value=originalId;
-                    node('opPages').dispatchEvent(new Event('change'));
-                    edit('opSettings','Orientação','portrait');
-                }
-                window.print=()=>{};
-                await node('opPrint').onclick();
-                window.print=print;
+            const workbooks=Object.keys(zip.files).filter(path=>/^ppt\\/embeddings\\/.*\\.xlsx$/.test(path));
+            assert(objectIds.length===new Set(objectIds).size&&presentation.includes('cx="12192000" cy="6858000"'),'IDs ou tamanho do slide');
+            assert(!zip.file('ppt/slides/slide2.xml'),'One Page com mais de um slide');
+            if(mode==='fidelity')assert(!charts.length&&!workbooks.length&&slide.includes('<p:pic>')&&!slide.includes('<a:t>'),'PowerPoint em imagem');
+            else {
+                assert(slide.includes('<p:pic>')&&slide.includes('<a:t>')&&slide.includes('typeface="Arial"'),'Textos nativos ou logotipo ausentes');
+                assert(charts.length===1&&workbooks.length===1,'Gráfico sem planilha editável');
+                const workbook=await JSZip.loadAsync(await zip.file(workbooks[0]).async('arraybuffer'));
+                const worksheet=await workbook.file('xl/worksheets/sheet1.xml').async('string');
+                assert(worksheet.includes('<v>'+smokeReport.indicators[0].valores.at(-1)+'</v>'),'Valor original ausente da planilha');
             }
-            status.textContent='PASS OnePage isolada para validação visual.';
+            if(location.hash==='#onepage-pptx')window.__onePagePptx=Array.from(new Uint8Array(await file.arrayBuffer()));
+        };
+        await outputPptx('editable');
+        await outputPptx('fidelity');
+        const raw = [0,null,74.03,1220];
+        const native = OnePageModel.build({title:'Teste do gráfico combinado',blocks:[
+            {type:'chart',chart:'combo',indicator:'raw',target:true},
+            {type:'chart',chart:'line',indicator:'fraction'},
+        ]},{months:['Jan','Fev','Mar','Abr'],items:[
+            {key:'raw',name:'Ocorrências',unit:'Qtd',meta:1000,values:raw},
+            {key:'fraction',name:'Taxa',unit:'%',percentScale:'fraction',values:[0.4508,null,0,0.5]},
+        ]},OnePageRender.measure);
+        const nativeZip=await JSZip.loadAsync(await (await OnePagePptx.build(native)).arrayBuffer());
+        const nativeCharts=Object.keys(nativeZip.files).filter(path=>path.startsWith('ppt/charts/chart')&&path.endsWith('.xml'));
+        const nativeBooks=Object.keys(nativeZip.files).filter(path=>path.endsWith('.xlsx'));
+        assert(nativeCharts.length===2&&nativeBooks.length===2,'Exportações consecutivas sem gráficos ou planilhas');
+        const [comboBook,fractionBook]=await Promise.all(nativeBooks.map(async path=>{
+            const xlsx=await JSZip.loadAsync(await nativeZip.file(path).async('arraybuffer'));
+            const sheet=await xlsx.file('xl/worksheets/sheet1.xml').async('string');
+            return new DOMParser().parseFromString(sheet,'application/xml');
+        }));
+        const cell=(book,addr)=>book.querySelector('c[r="'+addr+'"] v')?.textContent??null;
+        assert(raw.every((value,index)=>cell(comboBook,'B'+(index+2))===(value===null?null:String(value))),
+            'Zero, lacuna, decimal ou milhares alterados na planilha do gráfico combinado');
+        assert(cell(fractionBook,'B2')==='0.4508'&&cell(fractionBook,'B3')===null&&cell(fractionBook,'B4')==='0',
+            'Percentual original alterado na planilha');
+        if(location.hash.startsWith('#onepage')){
+            status.textContent='PASS One Page isolada para validação visual.';
             return;
         }
         node('workspaceSearchTrigger').click();
@@ -374,7 +353,7 @@ addEventListener('load',async()=>{
             switchTab('home');
             document.querySelectorAll('img[src="report-logo-dgranel.png"]').forEach(img=>{img.src='data:image/png;base64,'+smokeLogo;});
         }
-        status.textContent='PASS oito módulos, relatórios e edição, apresentação, impressão e persistência da OnePage em '+innerWidth+' px.';
+        status.textContent='PASS oito módulos, relatórios e edição, apresentação, exportação e persistência da One Page em '+innerWidth+' px.';
     }catch(error){status.textContent='FAIL '+error.message+' '+window.__errors.join('; ');}
 });
 `
@@ -390,7 +369,12 @@ const fleet = Object.fromEntries(await Promise.all([
     return [file, 'data:' + mime + ';base64,' + btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''))];
 })));
 const scripts = [setup, optionalTailwind, optionalChart, 'const smokeFleet='+JSON.stringify(fleet)+';',
-    ...await Promise.all(localScripts.map(file => read('public/' + file))),
+    ...await Promise.all(localScripts.map(async file => {
+        const script = await read('public/' + file);
+        if (file !== 'onepage-render.js') return script;
+        const logo = btoa(String.fromCharCode(...await Deno.readFile('public/report-logo-dgranel.png')));
+        return script.replace('report-logo-dgranel.png','data:image/png;base64,'+logo);
+    })),
     await read('public/vendor/jspdf-4.2.1.umd.min.js'),
     await read('public/vendor/jspdf-autotable-5.0.8.min.js'),
     await read('public/vendor/pptxgenjs-4.0.1.bundle.js'),
