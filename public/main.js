@@ -701,7 +701,10 @@ function applyTheme(theme) {
         icon.className = 'theme-current-icon';
         icon.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="${isLight?'M12 3V1m0 22v-2M3 12H1m22 0h-2M4.2 4.2l1.4 1.4m12.8 12.8 1.4 1.4M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0':'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z'}"/></svg>`;
     }
-    if(previous!==currentTheme)window.DGranelMotion?.themeChanged(icon);
+    if(previous!==currentTheme){
+        window.DGranelMotion?.themeChanged(icon);
+        window.DGranelHome?.themeChanged();
+    }
 }
 
 function getDefaultDashboardWidgets() {
@@ -2824,10 +2827,14 @@ function calcMetrics(item) {
     const diff = (last !== null && first !== null) ? last - first : 0;
     const meta = item.meta === null || item.meta === undefined || item.meta === '' ? NaN : Number(item.meta);
     const direction = getIntelligenceDirection(item);
-    const status = !Number.isFinite(meta) || !direction || direction === 'neutro' ? 'N/A'
-        : (direction === 'menor_melhor' ? last <= meta : last >= meta) ? 'OK' : 'ACOMPANHAR';
+    const status = compareIndicatorTarget(last, Number.isFinite(meta) ? meta : null, direction);
 
     return { avg, min, max, last, lastMonth: lastObj.month, status, diff };
+}
+
+function compareIndicatorTarget(value, target, direction) {
+    if (value == null || target == null || !direction || direction === 'neutro') return 'N/A';
+    return (direction === 'menor_melhor' ? value <= target : value >= target) ? 'OK' : 'ACOMPANHAR';
 }
 
 function fmtVal(val, unit = '') {

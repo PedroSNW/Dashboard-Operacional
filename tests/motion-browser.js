@@ -2,7 +2,7 @@ async function runMotionChecks(){
     const assert=(v,m)=>{if(!v)throw Error(m);},wait=ms=>new Promise(r=>setTimeout(r,ms));
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
     switchTab('home');
-    const scene=document.querySelector('#v3Overview .fleet-scene');
+    const scene=document.querySelector('#view-home .home-fleet');
     const [night,day]=scene.querySelectorAll('img');
     await Promise.all([day.decode(),night.decode()]);
     assert(day.naturalWidth===1280&&night.naturalWidth===1024,'Fotos da abertura');

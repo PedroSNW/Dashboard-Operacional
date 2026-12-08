@@ -37,6 +37,7 @@
     <link rel="stylesheet" href="dashboard-layout.css?v=3">
     <link rel="stylesheet" href="onepage.css?v=export-fix-20261208">
     <link rel="stylesheet" href="workspace-experience.css?v=graficos">
+    <link rel="stylesheet" href="workspace-home.css?v=1">
 </head>
 <body class="min-h-screen pb-12 flex flex-col bg-radial-glow antialiased selection:bg-amber-500 selection:text-slate-950">
     <script>document.body.classList.toggle('light-theme',document.documentElement.dataset.theme==='light');</script>
@@ -139,47 +140,126 @@
             <div class="workspace-loading-grid" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
             <div class="workspace-loading-panel" aria-hidden="true"><span></span><span></span><span></span></div>
         </section>
-        <div id="view-home" class="page-view space-y-6">
-            <section class="home-unified-canvas relative overflow-hidden rounded-3xl p-6 shadow-2xl sm:p-10">
-                <div class="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-                    <div class="space-y-5 lg:col-span-6">
-                        <div class="inline-flex items-center gap-2 rounded-full border border-amber-500/20 bg-amber-500/10 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-400 backdrop-blur-md">
-                            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> D'Granel Transportes · Segurança Viária
-                        </div>
-                        <div>
-                            <h1 class="text-3xl font-black leading-tight text-white sm:text-4xl lg:text-5xl">Centro de Comando &amp; <span class="bg-gradient-to-r from-amber-400 via-amber-200 to-white bg-clip-text text-transparent">Inteligência Operacional</span></h1>
-                            <p class="mt-3 max-w-3xl text-sm font-light leading-relaxed text-slate-300 sm:text-base">Acompanhamento estratégico para controle de frota, segurança rodoviária, gestão de condutores e prevenção de sinistros da D'Granel Transportes.</p>
-                        </div>
-                        <div class="flex flex-wrap gap-3 pt-2">
-                            <button onclick="switchTab('dashboard')" class="flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/15 transition hover:bg-amber-400 sm:text-sm"><i class="fa-solid fa-chart-line"></i> Acessar Executive Dashboard</button>
-                            <button onclick="switchTab('datagrid')" class="home-secondary-action flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-5 py-3 text-xs font-semibold text-slate-200 backdrop-blur-md transition hover:bg-white/10 sm:text-sm"><i class="fa-solid fa-table"></i> Repositório de Dados</button>
-                        </div>
+        <div id="view-home" class="page-view">
+            <section class="home-banner" aria-labelledby="homeGreeting">
+                <div class="fleet-scene home-fleet" aria-hidden="true">
+                    <img src="maxresdefault.jpg" alt="" width="1024" height="576" fetchpriority="high" decoding="async">
+                    <img class="fleet-scene-day" src="comboio-dia.webp" alt="" width="1280" height="720" decoding="async">
+                </div>
+                <div class="home-banner-copy">
+                    <p class="home-eyebrow"><i data-lucide="shield-check" aria-hidden="true"></i> Central de Segurança Viária</p>
+                    <h2 id="homeGreeting">Bem-vindo à D’Granel.</h2>
+                    <p class="home-banner-description">Monitore resultados, acompanhe tendências e priorize riscos da operação.</p>
+                    <div class="home-actions">
+                        <button type="button" class="home-primary" data-home-tab="datagrid">Explorar indicadores <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+                        <button type="button" class="home-secondary" data-home-tab="reports">Gerar relatório</button>
                     </div>
-                    <figure class="lg:col-span-6">
-                        <div class="dgranel-hero-portal relative aspect-video w-full">
-                            <div class="fleet-scene" role="img" aria-label="Comboio de carretas D’Granel sobre uma ponte">
-                                <img src="maxresdefault.jpg" alt="" width="1024" height="576" loading="lazy" decoding="async">
-                                <img class="fleet-scene-day" src="comboio-dia.webp" alt="" width="1280" height="720" loading="lazy" decoding="async">
-                            </div>
-                        </div>
-                    </figure>
                 </div>
             </section>
 
-            <section class="home-unified-canvas space-y-6 rounded-3xl p-6 sm:p-8">
-                <div class="flex flex-col justify-between gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-center">
-                    <div><span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Gestão Integrada de Risco Viário</span><h2 class="mt-1 text-xl font-bold text-white sm:text-2xl">Indicadores &amp; Setores Monitorados</h2></div>
-                    <p class="max-w-md text-xs leading-relaxed text-slate-400">Dados operacionais, telemetria, conformidade regulatória e condução segura reunidos em uma única plataforma.</p>
-                </div>
-                <div class="grid grid-cols-1 gap-x-5 gap-y-2 md:grid-cols-2 lg:grid-cols-3">
-                    <article class="home-sector-node space-y-3 rounded-xl p-5"><div class="flex items-center justify-between gap-3"><div class="flex items-center gap-2.5"><span class="flex h-9 w-9 items-center justify-center rounded-lg border border-rose-500/20 bg-rose-500/10 text-rose-400">🛟</span><h3 class="text-sm font-bold text-white">Controle de Sinistros</h3></div><span class="shrink-0 rounded-full border border-rose-500/20 bg-rose-500/10 px-2 py-1 text-[10px] font-semibold text-rose-400">Meta: 0 / mês</span></div><p class="text-xs font-light leading-relaxed text-slate-300">Acompanha acidentes por milhão de quilômetros, apuração de culpa, ocorrências com terceiros, lesões e fatalidades para orientar ações corretivas.</p><div class="flex items-center justify-between gap-2 border-t border-white/5 pt-3 text-[11px] text-slate-400"><span>Métrica-chave</span><span class="text-right font-medium text-rose-300">Acidentes / milhão de km</span></div></article>
-                    <article class="home-sector-node space-y-3 rounded-xl p-5"><div class="flex items-center justify-between gap-3"><div class="flex items-center gap-2.5"><span class="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/10 text-amber-400">⚡</span><h3 class="text-sm font-bold text-white">Controle de Velocidade</h3></div><span class="shrink-0 rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-400">Prevenção</span></div><p class="text-xs font-light leading-relaxed text-slate-300">Monitora motoristas com registros acima do limite da via e ajuda a agir preventivamente antes de infrações severas ou acidentes.</p><div class="flex items-center justify-between gap-2 border-t border-white/5 pt-3 text-[11px] text-slate-400"><span>Métrica-chave</span><span class="text-right font-medium text-amber-300">Excessos registrados</span></div></article>
-                    <article class="home-sector-node space-y-3 rounded-xl p-5"><div class="flex items-center justify-between gap-3"><div class="flex items-center gap-2.5"><span class="flex h-9 w-9 items-center justify-center rounded-lg border border-sky-500/20 bg-sky-500/10 text-sky-400">⭐</span><h3 class="text-sm font-bold text-white">Score do Motorista</h3></div><span class="shrink-0 rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-[10px] font-semibold text-sky-400">Referência: 600+ pts</span></div><p class="text-xs font-light leading-relaxed text-slate-300">Apresenta a pontuação mensal de condução segura, considerando indicadores como frenagens, velocidade e práticas de direção.</p><div class="flex items-center justify-between gap-2 border-t border-white/5 pt-3 text-[11px] text-slate-400"><span>Métrica-chave</span><span class="text-right font-medium text-sky-300">Pontuação de condução</span></div></article>
-                    <article class="home-sector-node space-y-3 rounded-xl p-5"><div class="flex items-center justify-between gap-3"><div class="flex items-center gap-2.5"><span class="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/10 text-amber-400">📜</span><h3 class="text-sm font-bold text-white">Penalidades &amp; Autuações</h3></div><span class="shrink-0 rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-400">Gestão SNE</span></div><p class="text-xs font-light leading-relaxed text-slate-300">Organiza multas cobradas, autuações de órgãos reguladores e identificação de condutores, incluindo acompanhamento de descontos aplicáveis.</p><div class="flex items-center justify-between gap-2 border-t border-white/5 pt-3 text-[11px] text-slate-400"><span>Métrica-chave</span><span class="text-right font-medium text-amber-300">Multas e autuações</span></div></article>
-                    <article class="home-sector-node space-y-3 rounded-xl p-5"><div class="flex items-center justify-between gap-3"><div class="flex items-center gap-2.5"><span class="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">📋</span><h3 class="text-sm font-bold text-white">Documentação &amp; Frota</h3></div><span class="shrink-0 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold text-emerald-400">Meta CRLV: 100%</span></div><p class="text-xs font-light leading-relaxed text-slate-300">Acompanha veículos ativos, emplacamentos, movimentações de frota, aferição de cronotacógrafo e regularização dos CRLVs.</p><div class="flex items-center justify-between gap-2 border-t border-white/5 pt-3 text-[11px] text-slate-400"><span>Métrica-chave</span><span class="text-right font-medium text-emerald-300">CRLV liberados · frota ativa</span></div></article>
-                    <button type="button" onclick="switchTab('dashboard')" class="home-sector-node group flex flex-col justify-between space-y-3 rounded-xl p-5 text-left"><span class="space-y-2"><span class="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/15 text-amber-400">📊</span><span class="block text-sm font-bold text-white transition-colors group-hover:text-amber-400">Acessar Painel Analítico</span><span class="block text-xs font-light leading-relaxed text-slate-300">Explore os gráficos e indicadores da operação no Executive Dashboard.</span></span><span class="flex items-center gap-2 border-t border-white/10 pt-3 text-xs font-bold text-amber-400">Abrir Dashboard <i class="fa-solid fa-arrow-right text-[10px] transition-transform group-hover:translate-x-1"></i></span></button>
-                </div>
+            <section class="home-metrics" aria-label="Panorama operacional">
+                <button class="home-metric home-panel" type="button" data-home-tab="datagrid">
+                    <span class="home-metric-icon"><i data-lucide="database" aria-hidden="true"></i></span>
+                    <span class="home-metric-label">Indicadores cadastrados</span>
+                    <strong id="homeTotal">—</strong><small id="homeTotalContext">Base de indicadores</small>
+                </button>
+                <article class="home-metric home-panel" data-tone="good">
+                    <span class="home-metric-icon"><i data-lucide="circle-check" aria-hidden="true"></i></span>
+                    <span class="home-metric-label">Dentro da meta</span>
+                    <strong id="homeOnTarget">—</strong><small id="homeOnContext">Aguardando competência</small>
+                </article>
+                <button class="home-metric home-panel" type="button" id="homeOutsideButton" data-tone="attention" aria-haspopup="dialog" disabled>
+                    <span class="home-metric-icon"><i data-lucide="triangle-alert" aria-hidden="true"></i></span>
+                    <span class="home-metric-label">Fora da meta</span>
+                    <strong id="homeOutside">—</strong><small id="homeOutsideContext">Aguardando competência</small>
+                </button>
+                <button class="home-metric home-panel" type="button" data-home-alerts id="homeAlertsButton">
+                    <span class="home-metric-icon"><i data-lucide="bell" aria-hidden="true"></i></span>
+                    <span class="home-metric-label">Alertas ativos</span>
+                    <strong id="homeAlertCount">—</strong><small id="homeAlertContext">Notificações operacionais</small>
+                </button>
             </section>
+
+            <div class="home-bento">
+                <section class="home-panel home-feature" id="homeCarousel" aria-labelledby="homeFeatureTitle" aria-roledescription="carrossel">
+                    <header class="home-section-head">
+                        <div><h2 id="homeFeatureTitle">Indicadores em destaque</h2><p>Evolução dos principais indicadores de segurança viária.</p></div>
+                        <button type="button" id="homeSettingsButton" class="home-icon-button" aria-label="Configurar destaques" aria-haspopup="dialog" title="Configurar destaques" disabled><i data-lucide="settings-2" aria-hidden="true"></i></button>
+                    </header>
+                    <div id="homeSlide" class="home-slide" hidden>
+                        <div class="home-slide-heading">
+                            <div><p id="homeSector" class="home-slide-sector"></p><h3 id="homeIndicatorName"></h3></div>
+                            <span id="homeTargetStatus" class="home-status"></span>
+                        </div>
+                        <div class="home-reading">
+                            <strong id="homeValue"></strong>
+                            <span id="homeVariation"></span>
+                        </div>
+                        <p class="home-slide-meta" id="homeSlideMeta"></p>
+                        <div class="home-chart" id="homeChartArea">
+                            <canvas id="homeCanvas" role="img" hidden></canvas>
+                            <p id="homeChartMessage" class="home-chart-message" hidden></p>
+                        </div>
+                        <p class="home-chart-legend" id="homeLegend" hidden><span>Resultado</span><span class="home-legend-target">Meta atual</span></p>
+                    </div>
+                    <div id="homeFeatureEmpty" class="home-feature-empty" role="status">
+                        <strong id="homeEmptyTitle">Preparando os destaques</strong>
+                        <p id="homeEmptyText">Os gráficos serão exibidos após a leitura dos dados.</p>
+                        <button type="button" class="home-text-button" data-home-tab="datagrid">Abrir indicadores <i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+                    </div>
+                    <footer class="home-carousel-controls" id="homeControls" hidden>
+                        <div class="home-pagination" id="homeDots" aria-label="Slides"></div>
+                        <span id="homePosition" class="home-position"></span>
+                        <div class="home-carousel-buttons">
+                            <button type="button" id="homePrevious" class="home-icon-button" aria-label="Indicador anterior" title="Indicador anterior"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+                            <button type="button" id="homePlayback" class="home-icon-button" aria-label="Pausar reprodução automática" title="Pausar reprodução automática"><i data-lucide="pause" aria-hidden="true"></i><i data-lucide="play" aria-hidden="true"></i></button>
+                            <button type="button" id="homeNext" class="home-icon-button" aria-label="Próximo indicador" title="Próximo indicador"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+                        </div>
+                        <button type="button" class="home-text-button home-detail" id="homeOpenIndicator">Ver indicador <i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+                    </footer>
+                    <span id="homeAnnouncement" class="home-visually-hidden" role="status"></span>
+                </section>
+
+                <div class="home-tools">
+                    <section class="home-panel home-shortcuts" aria-labelledby="homeQuickTitle">
+                        <header class="home-section-head"><h2 id="homeQuickTitle">Acesso rápido</h2></header>
+                        <div class="home-tool-grid">
+                            <button type="button" data-home-tab="dashboard"><i data-lucide="panels-top-left" aria-hidden="true"></i><span><strong>Painéis</strong><small>Gráficos e recortes</small></span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+                            <button type="button" data-home-tab="reports"><i data-lucide="file-text" aria-hidden="true"></i><span><strong>Relatórios</strong><small>Análises executivas</small></span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+                            <button type="button" data-home-tab="onepage"><i data-lucide="presentation" aria-hidden="true"></i><span><strong>OnePage</strong><small>Materiais para reuniões</small></span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+                            <button type="button" data-home-tab="governance"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span><strong>Governança</strong><small>Metas e qualidade</small></span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+                        </div>
+                    </section>
+                    <section class="home-panel home-intelligence" aria-labelledby="homeIntelTitle">
+                        <header class="home-section-head"><h2 id="homeIntelTitle">Inteligência operacional</h2><button type="button" class="home-text-button" data-home-alerts aria-label="Abrir central de notificações">Notificações <i data-lucide="arrow-up-right" aria-hidden="true"></i></button></header>
+                        <div id="homeAlertList" class="home-alert-list"></div>
+                    </section>
+                </div>
+            </div>
+            <footer class="home-footer">
+                <span class="home-footer-brand">D’Granel Transportes</span>
+                <span id="homeMonthlyUpdate" hidden></span>
+                <label class="home-period"><i data-lucide="calendar-days" aria-hidden="true"></i><span>Competência</span><select id="homePeriod" disabled><option>Indisponível</option></select></label>
+                <button type="button" id="homeSync" class="home-text-button" aria-haspopup="dialog"><i data-lucide="database" aria-hidden="true"></i><span id="homeSyncLabel">Aguardando leitura</span></button>
+            </footer>
+
+            <dialog id="homeSettings" class="home-dialog" aria-labelledby="homeSettingsTitle">
+                <form id="homePreferences">
+                    <header><h2 id="homeSettingsTitle">Configurar destaques</h2><button type="button" class="home-icon-button" data-home-close aria-label="Fechar configuração"><i data-lucide="x" aria-hidden="true"></i></button></header>
+                    <div class="home-preference-fields">
+                        <label><input id="homeAutoplayPreference" type="checkbox"> Reprodução automática</label>
+                        <label>Intervalo <select id="homeInterval"><option value="5">5 segundos</option><option value="8">8 segundos</option><option value="12">12 segundos</option><option value="15">15 segundos</option></select></label>
+                    </div>
+                    <fieldset><legend>Indicadores em destaque</legend><p>Selecione de 1 a 8 indicadores.</p><div id="homeIndicatorChoices" class="home-dialog-list"></div></fieldset>
+                    <p id="homePreferenceMessage" role="status"></p>
+                    <footer><button class="home-text-button" type="button" id="homeRestore">Restaurar padrão</button><button class="home-primary" type="submit">Salvar preferências</button></footer>
+                </form>
+            </dialog>
+            <dialog id="homeOutsideDialog" class="home-dialog" aria-labelledby="homeOutsideTitle">
+                <header><h2 id="homeOutsideTitle">Indicadores fora da meta</h2><button type="button" class="home-icon-button" data-home-close aria-label="Fechar lista"><i data-lucide="x" aria-hidden="true"></i></button></header>
+                <p id="homeOutsidePeriod"></p>
+                <div id="homeOutsideList" class="home-dialog-list"></div>
+            </dialog>
         </div>
 
         <section id="dashboardWorkspaceSection" class="hidden flex flex-col gap-3">
@@ -872,7 +952,7 @@
     <!-- ================= SCRIPT & LÓGICA AUTOMÁTICA ================= -->
         <script src="pending-state.js?v=meta-zero"></script>
         <script src="dashboard-charts.js?v=1"></script>
-        <script src="main.js?v=graficos"></script>
+        <script src="main.js?v=home-graficos"></script>
         <script src="dashboard-layout.js?v=graficos"></script>
         <script src="ai.js?v=1"></script>
         <script src="pdf-progress.js?v=3"></script>
@@ -880,16 +960,18 @@
         <script src="report-executive.js?v=reuniao"></script>
         <script src="report-evidence.js?v=reuniao"></script>
         <script src="reports.js?v=graficos"></script>
-    <script src="workspace-v3.js?v=settings-2"></script>
+    <script src="workspace-v3.js?v=home-settings-2"></script>
     <script src="motion-v3-1.js?v=legenda-graficos-1"></script>
     <script src="pending-changes.js?v=visual-4"></script>
-    <script src="workspace-v3-2.js?v=experiencia"></script>
+    <script src="workspace-v3-2.js?v=home-experiencia"></script>
         <script src="report-authoring.js?v=graficos"></script>
         <script src="onepage-model.js?v=cards-fit-20261208"></script>
         <script src="onepage-render.js?v=executivo"></script>
         <script src="onepage-pptx.js?v=export-fix-20261208"></script>
         <script src="onepage.js?v=export-fix-20261208"></script>
-        <script src="workspace-experience.js?v=1"></script>
+        <script src="workspace-experience.js?v=home-1"></script>
+    <script src="workspace-home-data.js?v=1"></script>
+    <script src="workspace-home.js?v=1"></script>
 </body>
 </html>
 

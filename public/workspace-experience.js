@@ -25,7 +25,7 @@
         dialog.showModal();
         refresh();
     }
-    window.DGranelDataStatus = {refresh};
+    window.DGranelDataStatus = {refresh, open};
 
     document.addEventListener('DOMContentLoaded',() => {
         const sync = $('v3Sync');

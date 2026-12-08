@@ -32,6 +32,7 @@
                 view.setAttribute('aria-busy', String(reading));
             }
             loading.hidden = !reading;
+            window.DGranelHome?.refresh();
         },
         toast(title, detail, state = 'success', host = document.body) {
             let stack = host.querySelector(':scope > .workspace-toasts');
@@ -164,19 +165,6 @@
         $('v3Sync').textContent=isSavingState?'Salvando…':!loaded?'Dados indisponíveis':saveFailed?'Falha ao salvar':hasUnsavedChanges?'Alterações pendentes':'Sincronizado';
         $('v3Sync').dataset.state=isSavingState?'loading':!loaded||saveFailed?'error':hasUnsavedChanges?'warning':'success';
         if($('v3UserEmail'))$('v3UserEmail').textContent=currentSession?.user?.email||'Sessão corporativa';
-        if(!$('v3Overview'))return;
-        const alerts=loaded?generateDeterministicAlerts():[];
-        const attention=loaded?currentData.filter(i=>calcMetrics(i).status==='ACOMPANHAR'):[];
-        for(const [id,value] of [['v3Count',currentData.length],['v3Attention',attention.length],['v3Alerts',alerts.length],['v3Directions',currentData.filter(i=>!getIntelligenceDirection(i)).length]])$(id).textContent=loaded?String(value):'—';
-        $('v3OverviewStatus').textContent=loaded?`Snapshot carregado • ${lastSupabaseSavedAt?new Date(lastSupabaseSavedAt).toLocaleString('pt-BR'):'Data de sincronização indisponível'} • Competências revisáveis`:'Aguardando leitura autorizada do Supabase. Nenhum exemplo é apresentado como dado real.';
-        $('v3RecentAlerts').replaceChildren();
-        alerts.slice(0,4).forEach(a=>{const row=element('button',`${a.severity||'Atenção'} • ${a.indicator||a.title||'Alerta'} — ${a.message||''}`,'v3-list-row');row.onclick=()=>navigateToAlerts();$('v3RecentAlerts').append(row);});
-        if(!alerts.length)$('v3RecentAlerts').append(element('p',loaded?'Nenhum alerta gerado pelos critérios configurados.':'Alertas indisponíveis.'));
-        $('v3Priority').replaceChildren();
-        (attention.length?attention:currentData.filter(i=>getIntelligenceDirection(i))).slice(0,3).forEach(i=>{
-            if(!loaded)return;const m=getMonthlyData(i),last=getLastValid(m.values,m.labels);const card=element('article','','v3-priority-card');card.append(element('h3',i.indicador),element('strong',last.val===null?'Sem dados':fmtVal(last.val,i.und)),element('p',`Competência ${last.month} • Meta ${i.meta===null||i.meta===undefined?'não cadastrada':fmtVal(i.meta,i.und)}`),element('small',`Direção: ${getIntelligenceDirection(i)||'indefinida'}`));$('v3Priority').append(card);
-        });
-        if(!$('v3Priority').children.length)$('v3Priority').append(element('p','Nenhum indicador com direção configurada disponível.'));
         const active=['searchInput','setorFilter','statusFilter','unitFilter'].map(id=>$(id)).filter(Boolean).filter(e=>e.value&&e.value!=='TODOS');
         $('v3ActiveFilters').textContent=active.length?active.map(e=>e.tagName==='SELECT'?e.selectedOptions[0].textContent:e.value).join(' • '):'Nenhum filtro ativo';
     };
@@ -281,43 +269,6 @@
         if(mobile()){sidebar.inert=true;toggle.setAttribute('aria-expanded','false');}
         document.addEventListener('keydown',e=>{if(!drawer)return;if(e.key==='Escape'){e.preventDefault();closeDrawer();}if(e.key==='Tab'){const focus=[...sidebar.querySelectorAll('button:not([disabled]),summary,a,input')].filter(e=>e.getClientRects().length);const a=focus[0],b=focus.at(-1);if(e.shiftKey&&document.activeElement===a){e.preventDefault();b.focus();}else if(!e.shiftKey&&document.activeElement===b){e.preventDefault();a.focus();}}});
         matchMedia('(max-width: 1023px)').addEventListener('change',()=>{closeDrawer();sidebar.inert=mobile();resizeCharts();});
-        const home=$('view-home');const institutional=element('details','','v3-institutional');institutional.append(element('summary',"Sobre a operação D'Granel e setores monitorados"));while(home.firstChild)institutional.append(home.firstChild);home.append(institutional);
-        const overview=element('section','','v3-overview');overview.id='v3Overview';
-        overview.innerHTML=`
-            <div class="workspace-intro">
-                <div class="workspace-intro-copy">
-                    <h2>Visão geral da operação</h2>
-                    <p id="v3OverviewStatus"></p>
-                    <div id="v3QuickActions" class="v3-quick-actions"></div>
-                </div>
-                <div class="fleet-scene" role="img" aria-label="Comboio de carretas D’Granel sobre uma ponte">
-                    <img src="maxresdefault.jpg" alt="" width="1024" height="576" loading="lazy" decoding="async">
-                    <img class="fleet-scene-day" src="comboio-dia.webp" alt="" width="1280" height="720" loading="lazy" decoding="async">
-                </div>
-            </div>
-            <div class="v3-metric-grid" aria-label="Resumo operacional">
-                <article data-metric="total"><i aria-hidden="true"></i><span>Indicadores disponíveis</span><strong id="v3Count">—</strong></article>
-                <article data-metric="attention"><i aria-hidden="true"></i><span>Fora da meta</span><strong id="v3Attention">—</strong></article>
-                <article data-metric="alerts"><i aria-hidden="true"></i><span>Alertas gerados</span><strong id="v3Alerts">—</strong></article>
-                <article data-metric="direction"><i aria-hidden="true"></i><span>Direção não configurada</span><strong id="v3Directions">—</strong></article>
-            </div>
-            <div class="v3-home-columns">
-                <div class="workspace-home-main">
-                    <section class="workspace-panel workspace-performance">
-                        <h2>Desempenho dos indicadores</h2>
-                        <div id="workspacePerformanceBar" class="workspace-performance-bar" aria-hidden="true"></div>
-                        <div id="workspacePerformanceLegend" class="workspace-performance-legend"></div>
-                    </section>
-                    <section class="workspace-panel"><h2>Indicadores em foco</h2><div id="v3Priority"></div></section>
-                </div>
-                <section class="workspace-panel workspace-home-alerts"><h2>Alertas recentes</h2><p id="uxAlertBreakdown"></p><div id="v3RecentAlerts"></div></section>
-            </div>`;
-        home.prepend(overview);
-        ['intelligence','attention','bell','governance'].forEach((name,index)=>icon(overview.querySelectorAll('[data-metric] i')[index],name));
-        for(const [label,action,className] of [['Abrir painéis',()=>switchTab('dashboard'),'v3-button workspace-primary'],
-            ['Criar OnePage',()=>switchTab('onepage'),'v3-button'],['Abrir relatórios',()=>switchTab('reports'),'v3-button']]){
-            const button=element('button',label,className);button.type='button';button.onclick=action;$('v3QuickActions').append(button);
-        }
         const filters=element('div','','v3-filter-status');
         const results=element('div','','indicator-filter-summary');
         const active=element('p');active.id='v3ActiveFilters';

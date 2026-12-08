@@ -109,7 +109,7 @@ addEventListener('load',async()=>{
         await new Promise(resolve=>setTimeout(resolve,50));
         assert(node('aiResponseBody').firstChild.textContent==='<b>Resposta como texto</b>'&&!node('aiResponseBody').querySelector('b')&&node('aiResponseBody').querySelector('details').textContent.includes('Resultado oficial do teste.'),'Central - '+node('aiStatusText').textContent+' - '+node('aiResponseBody').textContent+' - '+actions.join(','));
         window.refreshOperationalUI();
-        assert(node('workspacePerformanceLegend').textContent.includes('Na meta')&&node('v3Count').textContent==='4','Panorama operacional');
+        assert(node('homeOnContext').textContent.includes('avaliáveis')&&node('homeTotal').dataset.value==='4','Panorama operacional');
         document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true,cancelable:true}));
         const search=node('workspaceSearch'),query=search.querySelector('input');
         assert(search.open&&!search.textContent.includes('Auditoria'),'Busca global e acesso à auditoria');
@@ -392,7 +392,7 @@ const scripts = [setup, optionalTailwind, optionalChart, 'const smokeFleet='+JSO
     await read('public/vendor/jspdf-autotable-5.0.8.min.js'),
     await read('public/vendor/pptxgenjs-4.0.1.bundle.js'),
     await read('public/report-pdf.js'), checks];
-const styles = await Promise.all(['style.css','workspace-v3.css','motion-v3-1.css','pending-changes.css','workspace-v3-2.css','report-authoring.css','workspace-ui.css','dashboard-layout.css','onepage.css','workspace-experience.css'].map(file => read('public/' + file)));
+const styles = await Promise.all(['style.css','workspace-v3.css','motion-v3-1.css','pending-changes.css','workspace-v3-2.css','report-authoring.css','workspace-ui.css','dashboard-layout.css','onepage.css','workspace-experience.css','workspace-home.css'].map(file => read('public/' + file)));
 html = html.replace('<head>', () => "<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:\"><style>" + styles.join('\n') + '</style>');
 html = html.replace('</body>', () => scripts.map(script => '<script>'+script.replace(/<\/script/gi,'<\\/script')+'</script>').join('\n')+'</body>');
 await Deno.mkdir('.validation-tools', { recursive: true });
