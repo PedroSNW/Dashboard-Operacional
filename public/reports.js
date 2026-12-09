@@ -86,7 +86,11 @@ function reportUpdateActions(){
     reportEl('reportEnd').disabled=managementBusy||Boolean(fixedReportPeriods[reportEl('reportType').value]);
     reportEl('reportGenerate').disabled=managementBusy||!canPrepare;
     reportEl('reportAI').disabled=managementBusy||!canPrepare;
-    reportEl('reportExport').disabled=managementBusy||!ready;
+    for(const id of ['reportExport','reportExportWord']){
+        const button=reportEl(id);
+        button.disabled=managementBusy||!ready;
+        button.setAttribute('aria-disabled',String(button.disabled));
+    }
     reportEl('reportResults').hidden=!consistent;
     reportEl('reportDownload').hidden=!consistent;
     reportEl('reportDownloadState').textContent=managementReport?.authored?'Análise revisada, pronta para baixar.':'Prévia com os dados oficiais.';
@@ -299,9 +303,21 @@ async function generateManagementReport({forAnalysis=false}={}) {
     }
     finally{reportSetBusy(false);}
 }
-const reportLoadScript = src => new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Biblioteca PDF local indisponível.'));document.head.append(s);});
-let reportPdfLibraries;
-async function loadReportPdfLibraries(){if(!reportPdfLibraries)reportPdfLibraries=(async()=>{await reportLoadScript('vendor/jspdf-4.2.1.umd.min.js');await reportLoadScript('vendor/jspdf-autotable-5.0.8.min.js');await reportLoadScript('report-pdf.js?v=reuniao');})();try{await reportPdfLibraries;}catch(e){reportPdfLibraries=null;throw e;}}
+const reportLoadScript = src => new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('Recurso de exportação indisponível.'));};document.head.append(s);});
+let reportPdfLibraries,reportWordLibraries,reportComposer;
+function loadReportComposer(){
+    if(window.ReportPdf?.composeContent)return Promise.resolve();
+    return reportComposer??=reportLoadScript('report-pdf.js?v=word').catch(error=>{reportComposer=null;throw error;});
+}
+async function loadReportPdfLibraries(){if(!reportPdfLibraries)reportPdfLibraries=(async()=>{await reportLoadScript('vendor/jspdf-4.2.1.umd.min.js');await reportLoadScript('vendor/jspdf-autotable-5.0.8.min.js');await loadReportComposer();})();try{await reportPdfLibraries;}catch(e){reportPdfLibraries=null;throw e;}}
+function loadReportWordLibraries(){
+    if(window.ReportWord&&window.JSZip&&window.ReportPdf?.composeContent)return Promise.resolve();
+    return reportWordLibraries??=Promise.all([
+        window.JSZip?Promise.resolve():reportLoadScript('vendor/jszip-3.10.1.min.js'),
+        loadReportComposer(),
+        reportLoadScript('report-word.js?v=1'),
+    ]).catch(error=>{reportWordLibraries=null;throw error;});
+}
 async function loadReportLogo(){
     try {
         const response=await fetch('report-logo-dgranel.png');
@@ -313,25 +329,42 @@ async function loadReportLogo(){
 window.buildManagementPdf = function(r, images=[]) { return window.ReportPdf.build(r,images); };
 const reportPaint = () => new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
 function reportDownloadBlob(blob,name){const link=document.createElement('a');const url=URL.createObjectURL(blob);link.href=url;link.download=name;link.hidden=true;document.body.append(link);try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}}
-async function exportManagementReport(){
+async function exportManagementReport(fileFormat='pdf'){
     if(managementBusy)return;
     reportSetBusy(true);const source=managementReport;const signature=managementSignature;const sourceOwner=currentSession?.user?.id;
+    const word=fileFormat==='docx';
     try{
         if(!source)throw Error('Gere uma prévia atualizada.');
         window.ReportAuthoring?.assertExportable(source);
-        PdfProgress.open(`Relatório ${source.type}`,source.indicators.length);await reportPaint();
+        if(word)reportMessage('Preparando o Word editável…');
+        else PdfProgress.open(`Relatório ${source.type}`,source.indicators.length);
+        await reportPaint();
         reportReady();const {data,error}=await supabaseClient.auth.getSession();if(error||!data?.session?.access_token)throw Error('Sessão indisponível. Faça login novamente.');
         if(signature!==reportSignature())throw Error('Os filtros mudaram. Atualize a prévia.');
         if(source.snapshotUpdatedAt&&lastSupabaseSavedAt>Date.parse(source.snapshotUpdatedAt))throw Error('Os dados foram atualizados. Gere uma nova prévia.');
         await window.ReportAuthoring?.verifyExport(source);
+        const report=JSON.parse(JSON.stringify(source));report.exportFormat=reportExportFormat();
+        const previousReport=previousReportExport?.owner===sourceOwner?previousReportExport.report:null;
+        const name='DGranel-'+report.type+'-'+report.exportFormat+'-'+new Date(report.generatedAt).toISOString().slice(0,10)+'.'+fileFormat;
+        const download=blob=>{
+            if(!(blob instanceof Blob)||!blob.size)throw Error('O documento gerado está vazio.');
+            reportReady();
+            if(managementReport!==source||managementSignature!==signature||signature!==reportSignature()||currentSession?.user?.id!==sourceOwner)throw Error('A prévia ou sessão mudou durante a geração. Gere novamente.');
+            if(source.snapshotUpdatedAt&&lastSupabaseSavedAt>Date.parse(source.snapshotUpdatedAt))throw Error('Os dados foram atualizados. Gere uma nova prévia.');
+            reportDownloadBlob(blob,name);
+        };
+        if(word){
+            const [,logo]=await Promise.all([loadReportWordLibraries(),loadReportLogo()]);
+            download(await window.ReportWord.build(report,{logo,previousReport}));
+            reportMessage('Download do Word iniciado.');
+            return;
+        }
         PdfProgress.update('Carregando recursos do PDF',5);await reportPaint();
         const [,logo]=await Promise.all([loadReportPdfLibraries(),loadReportLogo()]);
         PdfProgress.update('Recursos carregados',10);await reportPaint();
-        const report=JSON.parse(JSON.stringify(source));report.exportFormat=reportExportFormat();
         const meetingIds=report.exportFormat==='executive'?window.ReportExecutive.meeting(report).chartIds:[];
         const chartIds=window.ReportContent.chartIds(report).filter(id=>!meetingIds.includes(id));
         const selected=report.indicators.map((i,index)=>({i,index})).filter(({i})=>chartIds.includes(i.id)),charts=selected.map(({i})=>managementChartSource(i,report,true)),images=Array(report.indicators.length).fill(null);
-        const previousReport=previousReportExport?.owner===sourceOwner?previousReportExport.report:null;
         for(let n=0;n<charts.length;n++){
             images[selected[n].index]=managementChartImages([charts[n]])[0];
             PdfProgress.update('Preparando gráficos',10+35*(n+1)/Math.max(1,charts.length),n+1,charts.length);await reportPaint();
@@ -343,15 +376,11 @@ async function exportManagementReport(){
             PdfProgress.update(stage[0],stage[1]+stage[2]*fraction,event.processed,event.total);
         },reportPaint,{logo,previousReport});
         PdfProgress.update('Finalizando o documento — serialização local',null);await reportPaint();
-        const blob=doc.output('blob');
-        if(!(blob instanceof Blob)||!blob.size)throw Error('O documento gerado está vazio.');
         PdfProgress.update('Preparando download',97);await reportPaint();
-        reportReady();if(managementReport!==source||managementSignature!==signature||signature!==reportSignature()||currentSession?.user?.id!==sourceOwner)throw Error('A prévia ou sessão mudou durante a geração. Gere novamente.');
-        const name=`DGranel-${report.type}-${report.exportFormat}-${new Date(report.generatedAt).toISOString().slice(0,10)}.pdf`;
-        reportDownloadBlob(blob,name);
+        download(doc.output('blob'));
         previousReportExport={owner:sourceOwner,report};
         PdfProgress.finish(name);reportMessage('Download iniciado. A confirmação de gravação depende do navegador.');
-    }catch(e){if(window.PdfProgress?.dialog?.open)PdfProgress.error(e.message);reportMessage(`PDF não gerado: ${e.message}`);}
+    }catch(e){if(!word&&window.PdfProgress?.dialog?.open)PdfProgress.error(e.message);reportMessage((word?'Word':'PDF')+' não gerado: '+e.message);}
     finally{reportSetBusy(false);}
 }
 function managementChartImages(charts=managementReport?.indicators.map(i=>managementChartSource(i,managementReport,true))??[]){return charts.map(chart=>{
@@ -377,7 +406,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     reportEl('reportGenerate').addEventListener('click',()=>generateManagementReport());
     reportEl('reportRefresh').addEventListener('click',()=>{window.refreshReportFilters();reportMessage('Filtros atualizados a partir do Dashboard. Gere para reler o Supabase.');});
     reportEl('reportAI').addEventListener('click',()=>window.ReportAuthoring.generate());
-    reportEl('reportExport').addEventListener('click',exportManagementReport);
+    reportEl('reportExport').addEventListener('click',()=>exportManagementReport('pdf'));
+    reportEl('reportExportWord').addEventListener('click',()=>exportManagementReport('docx'));
     const header=document.querySelector('header');
     if(header){const updateOffset=()=>document.documentElement.style.setProperty('--report-topbar-height',`${header.getBoundingClientRect().height}px`);new ResizeObserver(updateOffset).observe(header);updateOffset();}
     reportUpdateActions();

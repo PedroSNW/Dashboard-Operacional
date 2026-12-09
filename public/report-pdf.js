@@ -7,13 +7,10 @@ window.ReportPdf={
  *compose(r,images=[],options={}){
  const executive=r.exportFormat==='executive'&&Boolean(window.ReportExecutive);
  const {navy,blue,gold,ink,muted,pale,line,white}=this.theme;
- const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),E=window.ReportContent.editorial(r),m=E.management,W=160,V=E.version===6?r.intelligence:null,chartIds=new Set(window.ReportContent.chartIds(r));
+ const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),W=160,V=window.ReportContent.editorial(r).version===6?r.intelligence:null,chartIds=new Set(window.ReportContent.chartIds(r));
  const fmt=v=>v===null||v===undefined?'Indisp.':new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(v);
- const direction=i=>({menor_melhor:'Menor é melhor',maior_melhor:'Maior é melhor',neutro:'Neutra'}[i.direcaoDesempenho]??'Não definida');
  const period=`${r.competencias[0]??'Não informado'} a ${r.competencias.at(-1)??'Não informado'}`,date=new Date(r.generatedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
  const source='Fonte: Dashboard D’Granel, snapshot validado do Supabase.';
- const panoramaHead=['Indicador / setor / unidade','Resultado final','Meta / situação','Vs. mês anterior','Extremos válidos'];
- const panoramaWidths=[43,28,31,29,29];
  const toc=[],layout=[],tables=[],figures=[],counters={Tabela:0,Quadro:0};let y=30,tableNo=0,figureNo=0;
  const page=()=>doc.getCurrentPageInfo().pageNumber;
  const font=(size=12,bold=false,color=ink)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);};
@@ -134,7 +131,6 @@ window.ReportPdf={
   if(!values.length)text('Nenhum valor registrado neste recorte.',9,false,false,muted);
   y+=4;
  };
- const unique=a=>[...new Set(a.filter(x=>typeof x==='string'&&x.trim()))];
  function* finishPdf(contentsPage,historyColumns=null){
  const tocPage=contentsPage?.number??null,tocY=contentsPage?.top;
  const pages=doc.getNumberOfPages();
@@ -169,12 +165,60 @@ window.ReportPdf={
  doc.reportLayout={version:executive?'6.2':V?6:5,format:executive?'executive':'complete',pages,toc,tocPage,tables,figures,historyColumns,blocks:layout,coverage:r.indicators.map(i=>({id:i.id,months:executive?0:i.estatisticas.mensais.length})),historyIncluded:!executive,sourceIds:r.indicators.map(i=>i.id),criticalCoverage:executive?window.ReportExecutive.build(r).criticalIds:null,margins:{left:30,right:20,top:30,bottom:20}};return doc;
  }
  doc.setProperties({title:`D'Granel – Relatório ${r.type}`,subject:`${period} – ${r.sector}`,author:"D'Granel",creator:'Dashboard Operacional D’Granel'});
+ function meetingCover(meeting){
+  doc.setFillColor(...navy);doc.rect(30,y,W,55,'F');
+  doc.setFillColor(...gold);doc.rect(38,y+9,13,1,'F');
+  font(9,true,gold);doc.text('RELATÓRIO EXECUTIVO DE SEGURANÇA VIÁRIA',38,y+17);
+  font(23,true,white);
+  const title=doc.splitTextToSize(meeting.headline,W-16);
+  doc.text(title,38,y+29);
+  layout.push({kind:'text',page:1,x:38,y:y+21,bottom:y+54,width:W-16,text:title.join(' ')});
+  y+=61;
+  text(`${period} · ${r.sector==='TODOS'?'Todos os setores':r.sector??'Setor não informado'}`,10,true,false,navy);
+  const cardWidth=(W-12)/4;
+  for(const [index,[value,label]] of meeting.cards.entries()){
+   const x=30+index*(cardWidth+4);
+   doc.setFillColor(...pale);doc.roundedRect(x,y,cardWidth,24,1,1,'F');
+   font(14,true,navy);
+   for(let size=13;size>=7&&doc.getTextWidth(value)>cardWidth-6;size--)font(size,true,navy);
+   doc.text(value,x+3,y+8);
+   font(8,false,muted);
+   const lines=doc.splitTextToSize(label,cardWidth-6).slice(0,3);
+   doc.text(lines,x+3,y+14);
+   layout.push({kind:'text',page:1,x:x+3,y,bottom:y+24,width:cardWidth-6,text:value+' '+lines.join(' ')});
+  }
+  if(meeting.cards.length)y+=31;
+ }
+ function* finish(contentsPage,historyColumns,draft){
+  const pdf=yield* finishPdf(contentsPage,historyColumns);
+  if(draft){pdf.reportLayout.authored=true;pdf.reportLayout.editorialSectionIds=draft.sections.map(s=>s.id);}
+  return pdf;
+ }
+ return yield* this.composeContent(r,{
+  text,heading,cover,contents,table,graph,meetingGraph,meetingCover,newPage,ensure,finish,
+  space:height=>{y+=height;},historyFits:value=>{font(10);return doc.getTextWidth(value)<=(W-48)/6-3;},
+  hasGraph:(i,index)=>Boolean(images[index]&&chartIds.has(i.id)),
+ },options);
+ },
+ *composeContent(r,renderer,options={}){
+ const {text,heading,cover,contents,table,graph,meetingGraph,meetingCover,newPage,ensure,space,finish,historyFits,hasGraph}=renderer;
+ const {navy,muted,ink}=this.theme;
+ const executive=r.exportFormat==='executive'&&Boolean(window.ReportExecutive);
+ const E=window.ReportContent.editorial(r),m=E.management,V=E.version===6?r.intelligence:null,W=160;
+ const number=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2});
+ const fmt=v=>v==null?'Indisp.':number.format(v);
+ const direction=i=>({menor_melhor:'Menor é melhor',maior_melhor:'Maior é melhor',neutro:'Neutra'}[i.direcaoDesempenho]??'Não definida');
+ const period=(r.competencias[0]??'Não informado')+' a '+(r.competencias.at(-1)??'Não informado'),date=new Date(r.generatedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
+ const source='Fonte: Dashboard D’Granel, snapshot validado do Supabase.';
+ const panoramaHead=['Indicador / setor / unidade','Resultado final','Meta / situação','Vs. mês anterior','Extremos válidos'];
+ const panoramaWidths=[43,28,31,29,29];
+ const unique=a=>[...new Set(a.filter(x=>typeof x==='string'&&x.trim()))];
  let draft=null,pack=null;
  if(r.authored){
   const authored=r.authored,C=window.ReportEvidence;
   if(!Array.isArray(authored.evidenceKeys)||!authored.evidenceKeys.length)throw Error('Registro de evidências indisponível.');
   pack=C?.evidence(r,authored.evidenceKeys);const checked=C?.validate(authored.document,pack);
-  if(!C||!authored.reviewed||authored.basis!==r.basis||authored.snapshotUpdatedAt!==r.snapshotUpdatedAt||!checked?.valid)throw Error('Conteúdo editorial incompatível com a base do PDF.');
+  if(!C||!authored.reviewed||authored.basis!==r.basis||authored.snapshotUpdatedAt!==r.snapshotUpdatedAt||!checked?.valid)throw Error('Conteúdo editorial incompatível com a base do relatório.');
   draft=checked.document;
  }
  if(draft&&!executive){
@@ -215,40 +259,19 @@ window.ReportPdf={
    heading('APÊNDICE B — Referências de evidências',true);
    for(const item of pack.items){heading(item.key+' — '+item.name);text(C.project(item.key,pack),10);}
   }
-  const pdf=yield* finishPdf(authoredContents,executive?null:4);pdf.reportLayout.authored=true;pdf.reportLayout.editorialSectionIds=draft.sections.map(s=>s.id);return pdf;
+  return yield* finish(authoredContents,4,draft);
  }
  if(executive){
   const X=window.ReportExecutive,C=window.ReportEvidence,e=X.build(r),meeting=X.meeting(r);
   const byId=id=>r.indicators.find(i=>i.id===id),cutoff=value=>value&&Number.isFinite(Date.parse(value))
    ?new Date(value).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' (Brasília)':'data não informada';
   const revisions=X.revisions(r,options.previousReport);
-  doc.setFillColor(...navy);doc.rect(30,y,W,55,'F');
-  doc.setFillColor(...gold);doc.rect(38,y+9,13,1,'F');
-  font(9,true,gold);doc.text('RELATÓRIO EXECUTIVO DE SEGURANÇA VIÁRIA',38,y+17);
-  font(23,true,white);
-  const title=doc.splitTextToSize(meeting.headline,W-16);
-  doc.text(title,38,y+29);
-  layout.push({kind:'text',page:1,x:38,y:y+21,bottom:y+54,width:W-16,text:title.join(' ')});
-  y+=61;
-  text(`${period} · ${r.sector==='TODOS'?'Todos os setores':r.sector??'Setor não informado'}`,10,true,false,navy);
-  const cardWidth=(W-12)/4;
-  for(const [index,[value,label]] of meeting.cards.entries()){
-   const x=30+index*(cardWidth+4);
-   doc.setFillColor(...pale);doc.roundedRect(x,y,cardWidth,24,1,1,'F');
-   font(14,true,navy);
-   for(let size=13;size>=7&&doc.getTextWidth(value)>cardWidth-6;size--)font(size,true,navy);
-   doc.text(value,x+3,y+8);
-   font(8,false,muted);
-   const lines=doc.splitTextToSize(label,cardWidth-6).slice(0,3);
-   doc.text(lines,x+3,y+14);
-   layout.push({kind:'text',page:1,x:x+3,y,bottom:y+24,width:cardWidth-6,text:value+' '+lines.join(' ')});
-  }
-  if(meeting.cards.length)y+=31;
+  meetingCover(meeting);
   if(meeting.movement)text(meeting.movement);
   if(meeting.exposure)text(meeting.exposure);
   if(meeting.volumeId==null&&!meeting.cards.length)text('Nenhum indicador disponível no recorte.');
   heading('Decisão para a reunião');text(meeting.agenda);
-  y+=3;
+  space(3);
   text('Competências revisáveis por registros tardios.',10,true,false,navy);
   text('Corte dos dados em '+cutoff(r.snapshotUpdatedAt)+'. '+source,9,false,false,muted);
   if(revisions){
@@ -328,9 +351,7 @@ window.ReportPdf={
   text(`Corte dos dados em ${cutoff(r.snapshotUpdatedAt)}. Emissão em ${date} (Brasília). Base ${r.basis??'não informada'}.`,10);
   unique([...r.limitations,...e.limitations]).forEach(line=>text(line,10));
   if(pack)text('Chaves de evidência · '+pack.items.map(i=>i.key+' = '+String(i.id)+' / '+i.name).join(' · '),9);
-  const pdf=yield* finishPdf(null);
-  if(draft){pdf.reportLayout.authored=true;pdf.reportLayout.editorialSectionIds=draft.sections.map(s=>s.id);}
-  return pdf;
+  return yield* finish(null,null,draft);
  }
  cover('Relatório gerencial de segurança viária');text(E.focus);
  text('Documento de apoio à decisão. As propostas dependem de avaliação e aprovação das áreas responsáveis.');
@@ -400,16 +421,16 @@ window.ReportPdf={
  const statsRows=[];for(const [n,i] of r.indicators.entries()){const s=i.estatisticas;statsRows.push([i.indicador,fmt(s.media),window.ReportExecutive?window.ReportExecutive.sum(r,i,fmt):s.somaAplicavel?fmt(s.soma):'N/A',fmt(s.minimo),fmt(s.maximo),String(s.ausentes)]);yield {stage:'compose',processed:n+1,total:r.indicators.length};}
  table('Estatísticas determinísticas por indicador',['Indicador','Média','Soma','Mínimo','Máximo','Ausências'],statsRows,[55,21,21,21,21,21],[1,2,3,4,5]);
  heading('APÊNDICE B – Histórico completo',true,true);text('Cada célula mensal contém, nesta ordem: resultado; variação absoluta; variação percentual em relação à competência anterior. Ausente = valor nulo; Indisp. = comparação indisponível. Unidade e meta: Apêndice A. Todos os resultados do recorte estão incluídos.');
- font(10);const fitsSix=[...r.competencias,...r.indicators.flatMap(i=>i.estatisticas.mensais.flatMap(p=>[p.valor===null?'Ausente':fmt(p.valor),fmt(p.variacaoAnterior?.absoluta),`${fmt(p.variacaoAnterior?.percentual)}%`]))].every(value=>doc.getTextWidth(String(value))<=(W-48)/6-3);
+ const fitsSix=[...r.competencias,...r.indicators.flatMap(i=>i.estatisticas.mensais.flatMap(p=>[p.valor===null?'Ausente':fmt(p.valor),fmt(p.variacaoAnterior?.absoluta),`${fmt(p.variacaoAnterior?.percentual)}%`]))].every(value=>historyFits(String(value)));
  const historyColumns=fitsSix?6:4;
  for(let offset=0;offset<r.competencias.length;offset+=historyColumns){const months=r.competencias.slice(offset,offset+historyColumns),width=(W-48)/months.length;
   table(`Histórico – ${months[0]} a ${months.at(-1)}`,['Indicador',...months],r.indicators.map(i=>[i.indicador,...months.map(c=>{const p=i.estatisticas.mensais.find(p=>p.competencia===c);return `${p?.valor===null||p?.valor===undefined?'Ausente':fmt(p.valor)}\n${fmt(p?.variacaoAnterior?.absoluta)}\n${fmt(p?.variacaoAnterior?.percentual)}%`;})]),[48,...months.map(()=>width)],months.map((_,n)=>n+1));
  }
- const complementary=r.indicators.map((i,n)=>({i,n})).filter(({i,n})=>!E.priority.includes(i)&&images[n]&&chartIds.has(i.id));
+ const complementary=r.indicators.map((i,n)=>({i,n})).filter(({i,n})=>!E.priority.includes(i)&&hasGraph(i,n));
  if(!V||complementary.length){
  heading('APÊNDICE C – Gráficos complementares',true,true);text('Gráficos prioritários junto à análise executiva. Séries numéricas integrais no Apêndice B.');
  for(const [index,{i,n}] of complementary.entries()){graph(i,n);yield {stage:'figures',processed:index+1,total:complementary.length};}
- if(!images.some(Boolean))text('Gráficos não fornecidos ao compositor nesta execução. Consulte o histórico numérico integral.');
+ if(!r.indicators.some(hasGraph))text('Gráficos não fornecidos ao compositor nesta execução. Consulte o histórico numérico integral.');
  }
  heading('APÊNDICE D – Evidências e propostas completas',true,true);text('Evidências e iniciativas do catálogo validado. Ressalvas gerais centralizadas na metodologia; condições específicas permanecem junto ao indicador.',10);
  const sections=window.ReportContent.sections(r),communicationBlocks=sections.final[2]?.blocks??[];
@@ -440,6 +461,6 @@ window.ReportPdf={
  if(V)ensure(65); // Manter o formulário curto inteiro, sem uma última linha isolada.
  heading('FORMULÁRIO DE IDENTIFICAÇÃO',true,true);text(`Título: Relatório gerencial ${r.type}. Autor-entidade e instituição executora: D’Granel. Projeto: Dashboard operacional. Classificação: uso interno. Data: ${date}. Edição editorial: ${V?'V6':'V5'}. Período: ${period}.`);
  text('Endereço institucional, local de publicação, instituição patrocinadora e identificadores bibliográficos: não informados no cadastro. Não foram inferidos.');text('Resumo e palavras-chave: elementos iniciais. Distribuição interna eletrônica.');
- return yield* finishPdf(completeContents,historyColumns);
+ return yield* finish(completeContents,historyColumns);
  }
 };

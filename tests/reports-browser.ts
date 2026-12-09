@@ -129,7 +129,7 @@ addEventListener('load',async()=>{
         assert(!node('reportExport').disabled&&node('reportStatus').textContent.includes('Falha simulada'),'Falha Groq bloqueou a base');
         assert(window.buildManagementPdf(managementReport).getNumberOfPages()>1,'PDF da base');
         fail=false;await ReportAuthoring.generate();
-        assert(node('reportExport').disabled&&!node('reportEditorial').hidden,'Revisão obrigatória');
+        assert(node('reportExport').disabled&&node('reportExportWord').disabled&&!node('reportEditorial').hidden,'Revisão obrigatória');
         assert(node('reportEditorial').textContent.includes('Síntese executiva')&&node('reportEditorial').textContent.includes('Evidências oficiais'),'Leitura da análise');
         const sections=[...node('reportEditorial').querySelectorAll('nav button')];
         sections.at(-1).click();
@@ -143,7 +143,7 @@ addEventListener('load',async()=>{
         assert(node('reportEditorialSave').disabled,'Revisão aceitou número sem evidência');
         ReportAuthoring.restoreSection(smokeGeneration.document.sections[0].id);node('reportEditorialAck').click();
         await ReportAuthoring.save();
-        assert(managementReport.authored?.reviewed&&!node('reportExport').disabled,'Revisão e exportação');
+        assert(managementReport.authored?.reviewed&&!node('reportExport').disabled&&!node('reportExportWord').disabled,'Revisão e exportação');
         for(const exportFormat of ['executive','complete']){
             const pdf=window.buildManagementPdf({...managementReport,exportFormat});
             assert(pdf.reportLayout.authored&&pdf.reportLayout.format===exportFormat&&pdf.output('arraybuffer').byteLength>1000,'PDF '+exportFormat);
@@ -158,6 +158,14 @@ addEventListener('load',async()=>{
         try{await exportManagementReport();}finally{window.requestAnimationFrame=scheduleFrame;}
         assert(logoLoaded&&downloaded,'Exportação do PDF com a logo: '+node('reportStatus').textContent);
         if(PdfProgress.dialog.open)PdfProgress.dialog.close();
+        let word;
+        reportDownloadBlob=(blob,name)=>{if(name.endsWith('.docx'))word=blob;};
+        node('reportExportWord').click();
+        for(let n=0;n<100&&managementBusy;n++)await new Promise(resolve=>setTimeout(resolve,20));
+        assert(word?.size>1000&&node('reportStatus').textContent.includes('Word'),'Exportação via botão Word: '+node('reportStatus').textContent);
+        const wordZip=await JSZip.loadAsync(await word.arrayBuffer());
+        const wordBody=await wordZip.file('word/document.xml').async('string');
+        assert(wordBody.includes('<w:tbl>')&&wordBody.includes('Formato · Stories')&&wordBody.includes('<c:chart'),'Revisão, tabelas e gráficos nativos no Word');
         for(const key of Object.keys(localStorage).filter(key=>key.startsWith('dgranel.onepage.v1.reviewer.'))) localStorage.removeItem(key);
         switchTab('onepage');
         const edit=(root,label,value)=>{
@@ -211,9 +219,16 @@ addEventListener('load',async()=>{
         assert(node('opPresentation').open&&node('opPresentationPage').textContent.includes('Dados da operação')&&
             !node('opPresentationPage').querySelector('button'),'Modo de apresentação horizontal');
         node('opClose').click();
-        let onePagePdf;
-        reportDownloadBlob=(blob,name)=>{if(name.endsWith('.pdf'))onePagePdf=blob;};
-        await node('opPrint').onclick();
+        const captureOnePage=async id=>{
+            let file;
+            const create=URL.createObjectURL;
+            URL.createObjectURL=blob=>{file=blob;return create.call(URL,blob);};
+            try {await node(id).onclick();} finally {URL.createObjectURL=create;}
+            assert(!node('opExportDownload').hidden&&node('opExportStatus').dataset.state==='success',
+                'Falha no download da One Page: '+node('opExportStatus').textContent);
+            return file;
+        };
+        const onePagePdf=await captureOnePage('opPrint');
         const pdfText=await onePagePdf?.text();
         const mediaBox=pdfText?.match(/\\/MediaBox \\[0 0 ([\\d.]+) ([\\d.]+)\\]/);
         assert(pdfText?.startsWith('%PDF')&&/\\/Count 1\\b/.test(pdfText)&&mediaBox&&Math.abs(+mediaBox[1]/+mediaBox[2]-16/9)<0.001,
@@ -262,10 +277,8 @@ addEventListener('load',async()=>{
         assert(preview.textContent.includes('Resultado para a reunião'),'Página gerada pela IA editável');
         assert(document.documentElement.scrollWidth<=innerWidth+2,'Rolagem horizontal no editor');
         const outputPptx=async(mode)=>{
-            let file;
-            reportDownloadBlob=(blob,name)=>{if(name.endsWith('.pptx'))file=blob;};
-            await node(mode==='fidelity'?'opFidelity':'opPptx').onclick();
-            assert(file?.size>4000&&node('opExportStatus').textContent.includes('iniciado'),'Falha no PowerPoint: '+node('opExportStatus').textContent);
+            const file=await captureOnePage(mode==='fidelity'?'opFidelity':'opPptx');
+            assert(file?.size>4000&&node('opExportDownload').download.endsWith('.pptx'),'Falha no PowerPoint: '+node('opExportStatus').textContent);
             const zip=await JSZip.loadAsync(await file.arrayBuffer());
             const slide=await zip.file('ppt/slides/slide1.xml').async('string');
             const presentation=await zip.file('ppt/presentation.xml').async('string');
@@ -391,7 +404,7 @@ const scripts = [setup, optionalTailwind, optionalChart, 'const smokeFleet='+JSO
     await read('public/vendor/jspdf-4.2.1.umd.min.js'),
     await read('public/vendor/jspdf-autotable-5.0.8.min.js'),
     await read('public/vendor/pptxgenjs-4.0.1.bundle.js'),
-    await read('public/report-pdf.js'), checks];
+    await read('public/report-pdf.js'), await read('public/report-word.js'), checks];
 const styles = await Promise.all(['style.css','workspace-v3.css','motion-v3-1.css','pending-changes.css','workspace-v3-2.css','report-authoring.css','workspace-ui.css','dashboard-layout.css','onepage.css','workspace-experience.css','workspace-home.css'].map(file => read('public/' + file)));
 html = html.replace('<head>', () => "<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:\"><style>" + styles.join('\n') + '</style>');
 html = html.replace('</body>', () => scripts.map(script => '<script>'+script.replace(/<\/script/gi,'<\\/script')+'</script>').join('\n')+'</body>');

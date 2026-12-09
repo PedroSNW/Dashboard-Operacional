@@ -509,10 +509,11 @@
                 <div id="reportPreview" class="report-preview" aria-label="Prévia do relatório"></div>
             </section>
             <section id="reportDownload" class="glass-card report-panel report-download" aria-labelledby="reportActionsTitle" hidden>
-                <header class="report-panel-heading"><h2 id="reportActionsTitle" tabindex="-1">Exportar PDF</h2><p id="reportDownloadState"></p></header>
+                <header class="report-panel-heading"><h2 id="reportActionsTitle" tabindex="-1">Exportar relatório</h2><p id="reportDownloadState"></p></header>
                 <div class="report-download-controls">
                     <label class="report-format" for="reportFormat">Formato<select id="reportFormat" aria-describedby="reportFormatHint"><option value="executive">Executivo</option><option value="complete">Completo</option></select><span id="reportFormatHint">Síntese para reunião.</span></label>
                     <button id="reportExport" type="button" class="report-primary" disabled>Baixar PDF</button>
+                    <button id="reportExportWord" type="button" class="v3-button" aria-describedby="reportDownloadState" disabled>Baixar Word (.docx)</button>
                 </div>
             </section>
         </div>
@@ -959,12 +960,12 @@
         <script src="report-content.js?v=reuniao"></script>
         <script src="report-executive.js?v=reuniao"></script>
         <script src="report-evidence.js?v=reuniao"></script>
-        <script src="reports.js?v=graficos"></script>
+        <script src="reports.js?v=word"></script>
     <script src="workspace-v3.js?v=home-settings-2"></script>
     <script src="motion-v3-1.js?v=legenda-graficos-1"></script>
     <script src="pending-changes.js?v=visual-4"></script>
     <script src="workspace-v3-2.js?v=home-experiencia"></script>
-        <script src="report-authoring.js?v=graficos"></script>
+        <script src="report-authoring.js?v=word"></script>
         <script src="onepage-model.js?v=cards-fit-20261208"></script>
         <script src="onepage-render.js?v=executivo"></script>
         <script src="onepage-pptx.js?v=export-fix-20261208"></script>
