@@ -60,17 +60,22 @@ function reportHasCurrentPreview(){
         &&!(managementReport.snapshotUpdatedAt&&lastSupabaseSavedAt>Date.parse(managementReport.snapshotUpdatedAt)));
 }
 const fixedReportPeriods={mensal:1,trimestral:3,anual:12};
+const reportMonths = () => calendarVersion === 2 ? expandedCalendar(mesesLabels) : mesesLabels;
 function reportPeriodValid(){
-    const start=mesesLabels.indexOf(reportEl('reportStart').value),end=mesesLabels.indexOf(reportEl('reportEnd').value);
+    const labels=reportMonths();
+    const start=labels.indexOf(reportEl('reportStart').value),end=labels.indexOf(reportEl('reportEnd').value);
     const length=fixedReportPeriods[reportEl('reportType').value];
-    return start>=0&&end>=start&&(!length||end-start+1===length);
+    const count = calendarVersion === 2 && start >= 0 && end >= start ? Competencies.parse(labels[end]).ordinal - Competencies.parse(labels[start]).ordinal + 1 : end - start + 1;
+    return start>=0&&end>=start&&count<=120&&(!length||count===length);
 }
 function syncReportPeriod(){
     const start=reportEl('reportStart'),end=reportEl('reportEnd');
     const length=fixedReportPeriods[reportEl('reportType').value];
-    [...start.options].forEach((option,index)=>{option.disabled=Boolean(length&&index+length>mesesLabels.length);});
-    if(start.selectedOptions[0]?.disabled&&length<=mesesLabels.length)start.selectedIndex=mesesLabels.length-length;
-    if(length&&start.selectedIndex>=0)end.selectedIndex=Math.min(mesesLabels.length-1,start.selectedIndex+length-1);
+    const labels=reportMonths();
+    const lastIndex = (label,index) => calendarVersion === 2 ? labels.indexOf(Competencies.labelAt(Competencies.parse(label).ordinal + length - 1)) : (index + length - 1 < labels.length ? index + length - 1 : -1);
+    [...start.options].forEach((option,index)=>{option.disabled=Boolean(length&&lastIndex(option.value,index)<0);});
+    if(start.selectedOptions[0]?.disabled&&length<=labels.length)start.selectedIndex=[...start.options].findLastIndex(option=>!option.disabled);
+    if(length&&start.selectedIndex>=0)end.selectedIndex=lastIndex(start.value,start.selectedIndex);
     else if(end.selectedIndex<start.selectedIndex)end.selectedIndex=start.selectedIndex;
     [...end.options].forEach((option,index)=>{option.disabled=index<start.selectedIndex;});
 }
@@ -133,11 +138,13 @@ window.refreshReportFilters = function() {
     reportEl('reportSector').replaceChildren(new Option('Todos os setores','TODOS'));
     [...new Set(currentData.map(i=>i.setor))].filter(Boolean).sort().forEach(s=>reportEl('reportSector').add(new Option(s,s)));
     if([...reportEl('reportSector').options].some(o=>o.value===sector))reportEl('reportSector').value=sector;
-    for(const id of ['reportStart','reportEnd']){
-        const old=reportEl(id).value;reportEl(id).replaceChildren();
-        mesesLabels.forEach(m=>reportEl(id).add(new Option(m,m)));
-        if(mesesLabels.includes(old))reportEl(id).value=old;
-        else reportEl(id).value=id==='reportStart'?mesesLabels[0]:mesesLabels.at(-1);
+    const labels = reportMonths();
+    const inYear = getDashboardMonthLabels().filter(label => labels.includes(label));
+    for (const id of ['reportStart','reportEnd']) {
+        const old = reportEl(id).value;
+        reportEl(id).replaceChildren(...labels.map(label => new Option(label, label)));
+        if (labels.includes(old)) reportEl(id).value = old;
+        else reportEl(id).value = id === 'reportStart' ? (inYear[0] ?? labels[0]) : (inYear.at(-1) ?? labels.at(-1));
     }
     syncReportPeriod();
     reportIndicatorOptions();
@@ -345,7 +352,8 @@ async function exportManagementReport(fileFormat='pdf'){
         await window.ReportAuthoring?.verifyExport(source);
         const report=JSON.parse(JSON.stringify(source));report.exportFormat=reportExportFormat();
         const previousReport=previousReportExport?.owner===sourceOwner?previousReportExport.report:null;
-        const name='DGranel-'+report.type+'-'+report.exportFormat+'-'+new Date(report.generatedAt).toISOString().slice(0,10)+'.'+fileFormat;
+        const period = [report.competencias[0], report.competencias.at(-1)].map(label => label.replace('/', '-')).join('_');
+        const name='DGranel-'+report.type+'-'+report.exportFormat+'-'+period+'-'+new Date(report.generatedAt).toISOString().slice(0,10)+'.'+fileFormat;
         const download=blob=>{
             if(!(blob instanceof Blob)||!blob.size)throw Error('O documento gerado está vazio.');
             reportReady();

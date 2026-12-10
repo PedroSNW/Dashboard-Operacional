@@ -52,8 +52,9 @@
 
     const storagePrefix = () => 'dgranel.onepage.v1.' + owner + '.';
     function newPage() {
+        const year = getDashboardMonthLabels().filter(label => source.months.includes(label));
         return {version:1,id:crypto.randomUUID(),title:'Indicadores de Segurança Viária',subtitle:'',accent:'blue',font:'Arial',
-            orientation:'landscape',start:'',end:'',blocks:[],updated:0};
+            orientation:'landscape',start:year[0] ?? '',end:year.at(-1) ?? '',blocks:[],updated:0};
     }
 
     function loadPages() {
@@ -105,21 +106,39 @@
     function readSource() {
         const snap = pendingTracker.reference;
         if (!supabaseReady || !supabaseStateLoaded || !snap) return blankSource;
-        const counts = new Map();
+        const counts = new Map(), legacyCounts = new Map();
+        const months = snap.calendarVersion === 2 ? expandedCalendar(snap.mesesLabels) : snap.mesesLabels;
+        const aliases = new Map((snap.calendarioLegado ?? []).map(({ original, competencia }) => [original, competencia]));
+        const positions = new Map(snap.mesesLabels.map((label, index) => [label, index]));
         const items = snap.indicadores.map((i,index) => {
             const identity = typeof i.id === 'string' || typeof i.id === 'number'
                 ? ['id',i.id] : ['legacy',i.setor,i.indicador,i.und];
             const base = JSON.stringify(identity);
             const occurrence = counts.get(base) ?? 0;
             counts.set(base, occurrence + 1);
-            return {key:JSON.stringify([...identity,occurrence]), id:i.id??'indice:'+index, name:i.indicador, sector:i.setor, unit:DashboardCharts.unit(i), meta:i.meta,
-                zeroConfirmed:i.metaZeroConfirmada === true, values:i.valores,
+            const legacy = i.legadoIdentidade ? ['legacy', ...i.legadoIdentidade] : null;
+            const legacyBase = legacy && JSON.stringify(legacy);
+            const legacyOrdinal = legacyCounts.get(legacyBase) ?? 0;
+            if (legacyBase) legacyCounts.set(legacyBase, legacyOrdinal + 1);
+            return {key:JSON.stringify([...identity,occurrence]), legacyKey:legacy && JSON.stringify([...legacy, legacyOrdinal]),
+                id:i.id??'indice:'+index, name:i.indicador, sector:i.setor, unit:DashboardCharts.unit(i), meta:i.meta,
+                zeroConfirmed:i.metaZeroConfirmada === true, values:months.map(label => i.valores[positions.get(label)] ?? null),
                 direction:getIntelligenceDirection(i),percentScale:i.escalaPercentual,precision:i.precisaoDecimal};
         });
-        return {months:snap.mesesLabels, items, version:pendingTracker.version};
+        return {months, items, aliases, version:pendingTracker.version};
     }
 
     const period = (block = {}, document = page) => OnePageModel.period(source,document,block);
+    function updateLegacyPageReferences() {
+        for (const document of new Set([page, ...pages.values()])) {
+            for (const section of [document, ...document.blocks]) {
+                for (const field of ['start', 'end']) {
+                    if (!source.months.includes(section[field]) && source.aliases?.has(section[field])) section[field] = source.aliases.get(section[field]);
+                }
+                if (section.indicator) section.indicator = source.items.find(item => item.legacyKey === section.indicator)?.key ?? section.indicator;
+            }
+        }
+    }
 
     function change(target, key, value, redraw = false) {
         target[key] = value;
@@ -525,6 +544,7 @@
             loadPages();
             selected = page.blocks[0]?.id;
         }
+        updateLegacyPageReferences();
         renderEditor();
         schedulePreview();
     }

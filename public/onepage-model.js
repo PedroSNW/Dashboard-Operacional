@@ -60,6 +60,8 @@
 
     function period(source, page, block = {}) {
         const points = source.months.map((label,index) => ({...competency(label),sourceLabel:label,index}));
+        const byKey = new Map(points.filter(point=>point.key!==null).map(point=>[point.key,point]));
+        points.forEach(point => { const prior = byKey.get(point.key - 1); point.previousPoint = !prior || point.key === null ? null : { label: prior.label, index: prior.index }; });
         if (points.every(p => p.key !== null)) points.sort((a,b) => a.key-b.key);
         const first = block.start || page.start, last = block.end || page.end;
         const start = first ? points.findIndex(p => p.sourceLabel === first) : 0;
@@ -75,7 +77,11 @@
         });
         const current = series.at(-1);
         const prior = series.at(-2);
-        const previous = prior && (current.key === null || prior.key === null || current.key-prior.key === 1) ? prior : null;
+        let previous = prior && (current.key === null || prior.key === null || current.key-prior.key === 1) ? prior : null;
+        if (!previous && current?.previousPoint) {
+            const raw = numeric(item.values?.[current.previousPoint.index]);
+            previous = { ...current.previousPoint, raw, missing: raw === null };
+        }
         const target = item.meta === 0 && !item.zeroConfirmed ? null : numeric(item.meta);
         const direction = item.direction || null;
         const delta = current && previous && !current.missing && !previous.missing ? numeric(current.raw-previous.raw) : null;

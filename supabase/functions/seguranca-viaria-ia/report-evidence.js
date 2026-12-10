@@ -5,7 +5,7 @@
     function idKey(indicator) {
         const {id,indicador,setor,unidadeCadastro=indicator.unidade}=indicator;
         const stable=typeof id==='number'&&Number.isSafeInteger(id)
-            || typeof id==='string'&&id.length>0&&!/^indice:\d+$/.test(id);
+            || typeof id==='string'&&id.length>0&&(indicator.stableId===true||!/^indice:\d+$/.test(id));
         const identity=JSON.stringify(stable?['id',id]:['legacy',indicador,setor,unidadeCadastro]);
         // Stable local identity, not a secret or an authorization mechanism.
         let hash=14695981039346656037n;
@@ -40,7 +40,7 @@
                 period: [report.competencias[0], report.competencias.at(-1)], target: s.meta, targetStatus: indicator.targetStatus, direction: s.direcao,
                 latest: recent ? {competency: recent.competencia, value: recent.valor, state: recent.estado} : null,
                 lastValid: recent?.valor === null && last ? {competency: last.competencia, value: last.valor} : null,
-                monthChange: recent?.variacaoAnterior ? {from: previous.competencia, previous: previous.valor, ...recent.variacaoAnterior} : null,
+                monthChange: recent?.variacaoAnterior ? {from: recent.competenciaAnterior ?? previous?.competencia, previous: recent.valorAnterior ?? previous?.valor, ...recent.variacaoAnterior} : null,
                 targetDeviation: recent?.desvioMeta ?? null,
                 change: s.primeiroUltimo, performance: d?.performance ?? null, trend: d?.trend ?? null,
                 measurement: d?.measurement ?? null, governance: d?.operational?.validated ? d.operational : null,

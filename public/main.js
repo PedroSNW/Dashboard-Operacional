@@ -1,6 +1,3 @@
-// DADOS PADRÃO (INICIALIZAÇÃO)
-const initialData = [{"setor": "Controle de Sinistro", "indicador": "ACIDENTE POR (MILHAO) DE KM RODADO - Mensal", "meta": 0.0, "und": "%", "valores": [3.5, 4.43, 4.17, 5.51, 3.58, 4.09, null]}, {"setor": "Controlde de Sinistro", "indicador": "Acidentes com culpa - Mensal", "meta": 0.0, "und": "Qtd", "valores": [11.0, 12.0, 8.0, 17.0, 21.0, 13.0, 16.0]}, {"setor": "Controle de Sinistro", "indicador": "Número de acidentes com lesões - veículos proprios - Mensal", "meta": 0.0, "und": "Qtd", "valores": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"setor": "Controle de Sinistro", "indicador": "Número de acidentes com lesões envolvendo Terceiros - Mensal", "meta": 0.0, "und": "Qtd", "valores": [0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 1.0]}, {"setor": "Controle de Sinistro", "indicador": "Numero de mortes - proprios - Mensal", "meta": 0.0, "und": "Qtd", "valores": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]}, {"setor": "Controle de Sinistro", "indicador": "Número de mortes -Terceiros - Mensal", "meta": 0.0, "und": "Qtd", "valores": [0.0, 0.0, 0.0, 1.0, 2.0, 0.0, 1.0]}, {"setor": "Controle de Sinistro", "indicador": "Total de acidentes - Mensal", "meta": 40.0, "und": "Qtd", "valores": [26.0, 33.0, 38.0, 49.0, 32.0, 38.0, 43.0]}, {"setor": "Controle de Veículos / Documentação", "indicador": "VEÍCULOS ATIVOS (semirreboques)", "meta": 2500.0, "und": "Qtd", "valores": [2015.0, 1972.0, 1968.0, 1959.0, 1947.0, 1947.0, 1932.0]}, {"setor": "Controle de Veículos / Documentação", "indicador": "VEÍCULOS ATIVOS (cavalo mecânico)", "meta": 1300.0, "und": "Qtd", "valores": [1234.0, 1208.0, 1223.0, 1231.0, 1221.0, 1204.0, 1190.0]}, {"setor": "Controle de Veículos / Documentação", "indicador": "Cronotacógrafo - Mensal", "meta": 100.0, "und": "%", "valores": [62.25, 64.29, 64.37, 97.44, 98.61, 98.51, 98.43]}, {"setor": "Controle de Veículos / Documentação", "indicador": "Veículos emplacados - Mensal", "meta": 0.0, "und": "Qtd", "valores": [68.0, 36.0, 36.0, 31.0, 31.0, 23.0, 11.0]}, {"setor": "Controle de Veículos / Documentação", "indicador": "Veículos Vendidos", "meta": 0.0, "und": "Qtd", "valores": [27.0, 24.0, 35.0, 35.0, 23.0, 45.0, 49.0]}, {"setor": "Controle de Veículos / Documentação", "indicador": "% CRLV LIBERADOS - Mensal", "meta": 100.0, "und": "%", "valores": [5.13, 79.45, 91.9, 96.51, 97.3, 99.18, 99.59]}, {"setor": "Controle de Penalidade/Autuações", "indicador": "Redução quantidade de multas por frota - Mensal", "meta": 0.35, "und": "%", "valores": [0.59, 0.46, 0.5, 0.58, 0.35, 0.55, null]}, {"setor": "Controle de Penalidade", "indicador": "% de multas pagas com 20% de desconto - Mensal", "meta": 20.0, "und": "%", "valores": [20.0, 18.0, 15.0, 23.0, 16.0, 10.67, 12.08]}, {"setor": "Controle de Penalidade", "indicador": "% de multas pagas com 40% de desconto - Mensal", "meta": 10.0, "und": "%", "valores": [42.0, 39.0, 56.0, 38.0, 55.0, 48.71, 47.35]}, {"setor": "Controle de Penalidade", "indicador": "Multas Cobradas Motoristas - Mensal", "meta": 50000.0, "und": "Qtd", "valores": [159.0, 161.0, 188.0, 99.0, 185.0, 245.0, 297.0]}, {"setor": "Controle de Penalidade", "indicador": "Multas Mapeadas Mês - Mensal", "meta": 0.0, "und": "Qtd", "valores": [595.0, 528.0, 651.0, 924.0, 407.0, 644.0, 478.0]}, {"setor": "Controle de Penalidade", "indicador": "Multas Pagas Mês - Mensal", "meta": 0.0, "und": "Qtd", "valores": [843.0, 707.0, 602.0, 556.0, 854.0, 1199.0, 1134.0]}, {"setor": "Controle de de Autuações", "indicador": "Defesas administrativas", "meta": 50000.0, "und": "Qtd", "valores": [3.0, 16.0, 6.0, 2.0, 29.0, 35.0, 13.0]}, {"setor": "Controle de de Autuações", "indicador": "Autuações tratadas", "meta": 50000.0, "und": "Qtd", "valores": [267.0, 100.0, 229.0, 278.0, 262.0, 278.0, 246.0]}, {"setor": "Controle de de Autuações", "indicador": "Responsabilidade da empresa", "meta": 50000.0, "und": "Qtd", "valores": [96.0, 28.0, 70.0, 30.0, 30.0, 37.0, 13.0]}, {"setor": "Controle de de Autuações", "indicador": "Já identificado pelo agente", "meta": 50000.0, "und": "Qtd", "valores": [17.0, 4.0, 5.0, 14.0, 6.0, 12.0, 16.0]}, {"setor": "Controle de de Autuações", "indicador": "Identificar (solicitou ser identificado, mas não possui termo)", "meta": 50000.0, "und": "Qtd", "valores": [27.0, 36.0, 46.0, 40.0, 42.0, 39.0, 32.0]}, {"setor": "Controle de de Autuações", "indicador": "PRF", "meta": 50000.0, "und": "Qtd", "valores": [42.0, 12.0, 47.0, 65.0, 84.0, 93.0, 72.0]}, {"setor": "Controle de de Autuações", "indicador": "Identificado", "meta": 50000.0, "und": "Qtd", "valores": [27.0, 36.0, 46.0, 40.0, 42.0, 43.0, 49.0]}, {"setor": "Controle de de Autuações", "indicador": "Agregados Identificados", "meta": 50000.0, "und": "Qtd", "valores": [1.0, null, 1.0, 2.0, 8.0, 3.0, 6.0]}, {"setor": "Controle de de Autuações", "indicador": "Agregados não Identificado", "meta": 50000.0, "und": "Qtd", "valores": [null, null, 15.0, 7.0, 14.0, 2.0, 8.0]}, {"setor": "Controle de de Autuações", "indicador": "Não Identificado frota", "meta": 50000.0, "und": "Qtd", "valores": [33.0, 3.0, 13.0, 47.0, 22.0, 32.0, 28.0]}, {"setor": "Controle de de Autuações", "indicador": "Não Identificado 24h", "meta": 50000.0, "und": "Qtd", "valores": [12.0, 1.0, 11.0, 19.0, 14.0, 17.0, 22.0]}, {"setor": "Controle de de Autuações", "indicador": "Defesas ANTT", "meta": 50000.0, "und": "Qtd", "valores": [null, null, null, null, 28.0, 29.0, null]}, {"setor": "Controle de SCORE do motorista", "indicador": "SCORE - Mensal", "meta": 600.0, "und": "Qtd", "valores": [249.0, 318.0, 405.0, 460.0, 497.0, 589.0, null]}, {"setor": "Controle de Velocidade", "indicador": "Numero de motoristas com ocorrencias acima da velocidade permitida - Mensal", "meta": 0.0, "und": "Qtd", "valores": [542.0, 580.0, 673.0, 640.0, 584.0, 597.0, 540.0]}];
-
 const SUPABASE_URL = 'https://hlasqurthnnhmszojrce.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_w6wowhTeTPXuDiZTgSjCgA_pw_5UuQO';
 const SUPABASE_STATE_ENDPOINT = `${SUPABASE_URL}/rest/v1/dashboard_state`;
@@ -12,6 +9,11 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLI
 
 const BASE_MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 let mesesLabels = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul'];
+let activeYear = null;
+let calendarVersion = null;
+let legacyCalendar = null;
+let unresolvedCalendar = false;
+let editingPeriod = null;
 
 let currentData = [];
 let sectors = [];
@@ -36,6 +38,7 @@ let supabaseStateLoaded = false;
 let developerModeClickCount = 0;
 let developerModeClickTimer = null;
 let detailModalIndex = null;
+let detailModalIndicatorId = null;
 let dashboards = [];
 let activeDashboardId = null;
 let currentSession = null;
@@ -51,7 +54,8 @@ let sessionEpoch=0;
 function projectPersistedState(){
     return PendingState.clone({indicadores:currentData,setores:sectors,graficos:customCharts,graficosPadrao:defaultChartConfigs,kpis:kpiCards,dashboards,
         activeDashboardId:dashboards.some(d=>d.id===sharedViewPreferences.activeDashboardId)?sharedViewPreferences.activeDashboardId:dashboards[0]?.id??null,
-        mesesLabels,showDataLabels,zoomGraficos:sharedViewPreferences.zoomGraficos,theme:sharedTheme,logo:customLogoSrc});
+        mesesLabels,...(calendarVersion ? {calendarVersion} : {}),...(legacyCalendar ? {calendarioLegado:legacyCalendar} : {}),
+        showDataLabels,zoomGraficos:sharedViewPreferences.zoomGraficos,theme:sharedTheme,logo:customLogoSrc});
 }
 function inspectPendingState(){return pendingTracker.inspect(projectPersistedState());}
 function refreshPendingState(){
@@ -191,6 +195,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateDeveloperModeLockIcon();
     setupAuthForm();
     document.getElementById('saveStateButton').addEventListener('click', saveCurrentState);
+    document.getElementById('dashboardYear')?.addEventListener('change', event => selectDashboardYear(Number(event.target.value)));
+    document.getElementById('resolveCalendar')?.addEventListener('click', () => {
+        const dialog = document.getElementById('calendarDialog');
+        document.getElementById('legacyCalendarYear').value = '';
+        document.getElementById('legacyCalendarError').textContent = '';
+        dialog.showModal();
+    });
+    document.getElementById('legacyCalendarForm')?.addEventListener('submit', event => {
+        event.preventDefault();
+        try {
+            confirmLegacyCalendar(document.getElementById('legacyCalendarYear').value);
+            document.getElementById('calendarDialog').close();
+        } catch (error) { document.getElementById('legacyCalendarError').textContent = error.message; }
+    });
     document.getElementById('dashboardMonthOptions')?.addEventListener('change', event => {
         if (event.target.type !== 'checkbox') return;
         window.DGranelMotion?.finishVisibleCharts();
@@ -199,25 +217,19 @@ document.addEventListener('DOMContentLoaded', async () => {
             .map(input => input.value);
         selectedDashboardMonths = checkedMonths.length === availableMonths.length ? null : checkedMonths;
         updateDashboardMonthSummary(availableMonths);
-        renderCharts();
-        renderDynamicCharts();
-        renderIntelligenceDashboard();
+        renderSelectedPeriod();
     });
     document.getElementById('selectAllDashboardMonths')?.addEventListener('click', () => {
         window.DGranelMotion?.finishVisibleCharts();
         selectedDashboardMonths = null;
         renderDashboardMonthFilter();
-        renderCharts();
-        renderDynamicCharts();
-        renderIntelligenceDashboard();
+        renderSelectedPeriod();
     });
     document.getElementById('clearDashboardMonths')?.addEventListener('click', () => {
         window.DGranelMotion?.finishVisibleCharts();
         selectedDashboardMonths = [];
         renderDashboardMonthFilter();
-        renderCharts();
-        renderDynamicCharts();
-        renderIntelligenceDashboard();
+        renderSelectedPeriod();
     });
     ['intelligenceSectorFilter', 'intelligenceIndicatorFilter', 'intelligencePeriodFilter', 'intelligenceSeverityFilter', 'intelligenceCategoryFilter']
         .forEach(id => document.getElementById(id)?.addEventListener('change', () => {
@@ -488,6 +500,9 @@ async function signOutUser() {
 async function handleAuthSession(session) {
     if(currentSession?.user?.id!==session?.user?.id||!session){sessionEpoch++;pendingTracker.clear();appInitialized=false;window.PendingChangesUI?.clear();}
     if(currentSession?.user?.id!==session?.user?.id){
+        activeYear = calendarVersion = legacyCalendar = editingPeriod = null;
+        unresolvedCalendar = false;
+        selectedDashboardMonths = null;
         window.resetAIConversation?.();
         window.closeWorkspaceSearch?.();
         window.OnePage?.reset();
@@ -496,6 +511,10 @@ async function handleAuthSession(session) {
     document.body.classList.toggle('authenticated', Boolean(session));
 
     if (!session) {
+        activeYear = calendarVersion = legacyCalendar = editingPeriod = null;
+        unresolvedCalendar = false;
+        selectedDashboardMonths = null;
+        document.getElementById('importPreviewDialog')?.close();
         window.DGranelPresentation?.setReading(false);
         window.resetManagementReport?.();
         appInitialized = false;
@@ -567,7 +586,7 @@ function downloadChart(chartCanvasId, fileName) {
     if (!canvas) return;
     window.DGranelMotion?.finishChart(chartCanvasId);
 
-    const safeFileName = String(fileName || 'grafico').replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_');
+    const safeFileName = String(fileName || 'grafico').replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_') + (activeYear ? '-' + activeYear : '');
     const card = canvas.closest('.glass-card') || canvas.closest('article') || canvas.parentElement;
     if (canvas.hidden) {
         const table=card.querySelector('.dashboard-chart-table table');
@@ -1006,36 +1025,88 @@ function loadSavedLogo() {
     if (customLogoSrc) setDashboardLogo(customLogoSrc);
 }
 
-// DETECÇÃO E SINCRONIZAÇÃO DINÂMICA DE MESES
-function syncMonthLabels(customHeaderMonths = null) {
-    if (customHeaderMonths && customHeaderMonths.length > 0) {
-        mesesLabels = customHeaderMonths.filter(isMonthLabel);
-        return;
-    }
-
-    let maxLen = 0;
-    currentData.forEach(d => {
-        if (d.valores && d.valores.length > maxLen) {
-            maxLen = d.valores.length;
-        }
-    });
-
-    if (maxLen > mesesLabels.length) {
-        mesesLabels = [];
-        for (let i = 0; i < maxLen; i++) {
-            const mName = BASE_MONTHS[i % 12];
-            const yearOffset = Math.floor(i / 12);
-            mesesLabels.push(yearOffset > 0 ? `${mName}/${26 + yearOffset}` : mName);
-        }
+// Calendário do snapshot. Meses antigos sem ano só ganham uma competência após confirmação.
+function loadCalendar(data, indicators) {
+    const labels = Array.isArray(data.mesesLabels) ? data.mesesLabels : BASE_MONTHS.slice(0, Math.max(7, ...indicators.map(i => i.valores?.length ?? 0)));
+    const resolved = Competencies.normalize(labels, Competencies.identify(indicators));
+    mesesLabels = resolved.months;
+    currentData = resolved.items;
+    unresolvedCalendar = resolved.unresolved;
+    calendarVersion = resolved.unresolved ? null : 2;
+    legacyCalendar = data.calendarioLegado ?? (!resolved.unresolved && !PendingState.equal(labels, resolved.months) ? resolved.mapping : null);
+    if (activeYear === null) {
+        const now = Competencies.localYear();
+        const years = mesesLabels.map(label => Competencies.parse(label)?.year).filter(year => year && year <= now);
+        activeYear = unresolvedCalendar ? 2026 : (years.length ? Math.max(...years) : now);
     }
 }
 
-function loadStoredData() {
-    currentData = JSON.parse(JSON.stringify(initialData));
+function confirmLegacyCalendar(input) {
+    if (!supabaseReady || !supabaseStateLoaded || !unresolvedCalendar) return;
+    const year = Competencies.yearNumber(input);
+    if (!year) throw Error('Informe o ano de origem com quatro dígitos.');
+    const undated = mesesLabels.map(label => Competencies.parse(label)).filter(label => label?.year === null);
+    if (new Set(undated.map(label => label.month)).size !== undated.length) throw Error('Há meses sem ano repetidos. Confira cada posição na origem e use o mapeamento da migração.');
+    const resolved = Competencies.normalize(mesesLabels, currentData, year);
+    legacyCalendar = resolved.mapping;
+    mesesLabels = resolved.months;
+    currentData = resolved.items;
+    calendarVersion = 2;
+    unresolvedCalendar = false;
+    activeYear = year;
+    selectedDashboardMonths = null;
+    markStateDirty();
+    initSystem();
+    window.refreshReportFilters?.();
 }
 
-function loadStoredSectors() {
-    syncSectorsFromData();
+function renderPeriodSelector() {
+    const select = document.getElementById('dashboardYear');
+    if (!select || activeYear === null) return;
+    const now = Competencies.localYear();
+    const storedYears = mesesLabels.map(label => Competencies.parse(label)?.year).filter(Boolean);
+    const years = [...new Set([...storedYears, activeYear, now, now + 1, Math.max(now, ...storedYears) + 1])];
+    select.replaceChildren(...years.filter(year => year <= 9999).sort((a, b) => a - b).map(year => new Option(
+        unresolvedCalendar && year === 2026 ? '2026 (a confirmar)' : String(year), year,
+        false, year === activeYear
+    )));
+    const notice = document.getElementById('calendarNotice');
+    if (notice) notice.hidden = !unresolvedCalendar;
+}
+
+function selectDashboardYear(year) {
+    if (!Competencies.yearNumber(year) || year === activeYear) return;
+    activeYear = year;
+    selectedDashboardMonths = null;
+    renderPeriodSelector();
+    renderDashboardMonthFilter();
+    window.refreshReportFilters?.();
+    window.OnePage?.refresh();
+    renderSelectedPeriod();
+}
+
+function renderSelectedPeriod() {
+    renderKPIs();
+    renderTableHeader();
+    renderTable();
+    updateJSONEditor();
+    if (!document.getElementById('view-dashboard')?.classList.contains('hidden')) {
+        renderCharts();
+        renderDynamicCharts();
+    }
+    renderIntelligenceDashboard();
+    refreshPeriodAlerts();
+    window.resetAIConversation?.();
+    window.refreshOperationalUI?.();
+    if (detailModalIndex !== null) refreshDetailModal(detailModalIndex);
+}
+
+function indicatorWritesReady() {
+    if (supabaseStateLoaded && supabaseReady && !unresolvedCalendar) return true;
+    showAlert('Edição indisponível', unresolvedCalendar
+        ? 'Confirme o ano do calendário legado com a fonte antes de alterar os valores.'
+        : 'Carregue a base compartilhada antes de alterar os indicadores.', 'warning');
+    return false;
 }
 
 function syncSectorsFromData() {
@@ -1169,10 +1240,25 @@ function deleteDefaultChart(chartId) {
     });
 }
 
+function indicatorIndex(config, field) {
+    if (Object.hasOwn(config, field + 'Id')) return currentData.findIndex(item => item.id === config[field + 'Id']);
+    const index = config[field];
+    return index !== null && index !== '' && Number.isInteger(Number(index)) ? Number(index) : -1;
+}
+
+function useStableReferences(config, fields) {
+    const updated = { ...config };
+    for (const field of fields) {
+        const index = indicatorIndex(updated, field);
+        if (Object.hasOwn(updated, field) && !Object.hasOwn(updated, field + 'Id')) updated[field + 'Id'] = currentData[index]?.id ?? null;
+    }
+    return updated;
+}
+
+const chartIndicatorFields = ['ind1', 'ind2', 'ind3', 'ind4'];
+
 function buildDashboardChart(config) {
-    const indexes = [config.ind1,config.ind2,config.ind3,config.ind4]
-        .filter(index=>index!==null && index!==undefined && index!=='' && Number.isInteger(Number(index)));
-    const indicators = [...new Set(indexes.map(Number))].map(index=>currentData[index]).filter(Boolean);
+    const indicators = [...new Set(chartIndicatorFields.map(field => indicatorIndex(config, field)))].map(index => currentData[index]).filter(Boolean);
     return DashboardCharts.build(config,indicators,getSelectedDashboardMonthLabels(),getDashboardChartData,
         document.documentElement.dataset.theme==='dark');
 }
@@ -1428,12 +1514,12 @@ async function carregarDadosCompartilhados(silencioso = false) {
         if (sharedState && sharedState.data) {
             const dataObj = sharedState.data;
             const sharedIndicators = Array.isArray(dataObj) ? dataObj : dataObj.indicadores;
-            currentData = sharedIndicators;
+            loadCalendar(dataObj, sharedIndicators);
             sectors = Array.isArray(dataObj.setores) ? dataObj.setores : [];
             if (!sectors.length) syncSectorsFromData();
-            customCharts = Array.isArray(dataObj.graficos) ? dataObj.graficos : [];
-            defaultChartConfigs = dataObj.graficosPadrao && typeof dataObj.graficosPadrao === 'object' ? dataObj.graficosPadrao : {};
-            kpiCards = Array.isArray(dataObj.kpis) ? dataObj.kpis : [];
+            customCharts = Array.isArray(dataObj.graficos) ? dataObj.graficos.map(config => useStableReferences(config, chartIndicatorFields)) : [];
+            defaultChartConfigs = Object.fromEntries(Object.entries(dataObj.graficosPadrao ?? {}).map(([key, config]) => [key, useStableReferences(config, chartIndicatorFields)]));
+            kpiCards = Array.isArray(dataObj.kpis) ? dataObj.kpis.map(config => useStableReferences(config, ['indicator'])) : [];
             dashboards = Array.isArray(dataObj.dashboards) && dataObj.dashboards.length
                 ? dataObj.dashboards
                 : [{ id: 'dashboard_main', name: 'Geral', widgets: getDefaultDashboardWidgets() }];
@@ -1447,7 +1533,6 @@ async function carregarDadosCompartilhados(silencioso = false) {
                 ? dataObj.activeDashboardId
                 : dashboards[0].id;
             sharedViewPreferences={activeDashboardId,zoomGraficos:PendingState.clone(dataObj.zoomGraficos||{})};
-            mesesLabels = Array.isArray(dataObj.mesesLabels) ? dataObj.mesesLabels.filter(isMonthLabel) : ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul'];
             showDataLabels = dataObj.showDataLabels === true;
             Object.keys(chartZoomState).forEach(key => delete chartZoomState[key]);
             if (dataObj.zoomGraficos && typeof dataObj.zoomGraficos === 'object') {
@@ -1492,7 +1577,6 @@ async function carregarDadosCompartilhados(silencioso = false) {
 function saveData(data) {
     currentData = data;
     syncSectorsFromData();
-    syncMonthLabels();
     document.getElementById('lastUpdatedTag').textContent = new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
     markStateDirty();
 }
@@ -1502,6 +1586,7 @@ function saveCustomChartsStorage() {
 }
 
 function initSystem() {
+    renderPeriodSelector();
     renderDashboardMonthFilter();
     renderDashboardTabs();
     updateDataLabelsButton();
@@ -1516,8 +1601,9 @@ function initSystem() {
     }
     renderTable();
     updateJSONEditor();
+    window.refreshReportFilters?.();
     renderIntelligenceDashboard();
-    updateHeaderAlertsBadge();
+    refreshPeriodAlerts();
     const detailModal = document.getElementById('modalDetail');
     if (detailModal && !detailModal.classList.contains('hidden') && detailModalIndex !== null) {
         refreshDetailModal(detailModalIndex);
@@ -1614,104 +1700,17 @@ function getLastValid(arr, labels = mesesLabels) {
     return { val: null, idx: -1, month: '-' };
 }
 
-function isMonthLabel(label) {
-    return /^(jan|janeiro|fev|fevereiro|mar|março|marco|abr|abril|mai|maio|jun|junho|jul|julho|ago|agosto|set|setembro|out|outubro|nov|novembro|dez|dezembro|\d{1,2}\/\d{2,4})/i.test(String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
-}
-
 function getMonthlyData(item) {
-    const labels = mesesLabels
-        .map(label => String(label))
-        .filter(isMonthLabel);
-    const values = item?.valores || [];
-    const valueOffset = values.length > labels.length ? values.length - labels.length : 0;
-
-    return {
-        labels: labels.length ? labels : BASE_MONTHS.slice(0, values.length),
-        values: values.slice(valueOffset)
-    };
+    return { labels: mesesLabels, values: mesesLabels.map((_, index) => item?.valores?.[index] ?? null) };
 }
 
-function normalizeIndicatorValues(values) {
-    const normalized = (Array.isArray(values) ? values : []).map(value => {
-        if (value === null || value === undefined || value === '') return null;
-        const numeric = Number(value);
-        return Number.isFinite(numeric) ? numeric : null;
-    });
-    while (normalized.length && normalized[normalized.length - 1] === null) normalized.pop();
-    return normalized;
+function getValueForCompetency(item, month, labels = mesesLabels) {
+    return item?.valores?.[labels.indexOf(month)] ?? null;
 }
 
-function indicatorValuesChanged(previous, nextValues) {
-    if (!previous) return normalizeIndicatorValues(nextValues).some(value => value !== null);
-    const previousValues = normalizeIndicatorValues(previous.valores);
-    const currentValues = normalizeIndicatorValues(nextValues);
-    return previousValues.length !== currentValues.length || previousValues.some((value, index) => value !== currentValues[index]);
-}
-
-function getValueForCompetency(item, month, labels) {
-    const values = Array.isArray(item?.valores) ? item.valores : [];
-    const offset = values.length > labels.length ? values.length - labels.length : 0;
-    const index = labels.indexOf(month);
-    if (index < 0) return null;
-    const value = values[index + offset];
-    if (value === null || value === undefined || value === '') return null;
-    const numeric = Number(value);
-    return Number.isFinite(numeric) ? numeric : null;
-}
-
-function compareIndicatorCompetencies(previous, next, previousMonths = mesesLabels, nextMonths = mesesLabels) {
-    const labels = [...new Set([...previousMonths, ...nextMonths].filter(isMonthLabel))];
-    const nextLabels = nextMonths.filter(isMonthLabel);
-    const previousLabels = previousMonths.filter(isMonthLabel);
-    const latestAvailable = nextLabels[nextLabels.length - 1] || previousLabels[previousLabels.length - 1];
-    return labels.flatMap(month => {
-        const previousValue = getValueForCompetency(previous, month, previousMonths);
-        const newValue = getValueForCompetency(next, month, nextMonths);
-        if (previousValue === newValue) return [];
-        return [{
-            indicator: next?.indicador || previous?.indicador || 'Indicador sem nome',
-            sector: next?.setor || previous?.setor || 'Setor não informado',
-            competency: month,
-            previousValue,
-            newValue,
-            isRetroactive: month !== latestAvailable
-        }];
-    });
-}
-
-function collectCompetencyChanges(previousIndicators, nextIndicators, previousMonths = mesesLabels, nextMonths = mesesLabels) {
-    const previousGroups = groupIndicatorsByIdentity(previousIndicators);
-    const nextGroups = groupIndicatorsByIdentity(nextIndicators);
-    const identities = new Set([...previousGroups.keys(), ...nextGroups.keys()]);
-    const changes = [];
-
-    identities.forEach(identity => {
-        const previousItems = previousGroups.get(identity) || [];
-        const nextItems = nextGroups.get(identity) || [];
-        const count = Math.max(previousItems.length, nextItems.length);
-        for (let index = 0; index < count; index += 1) {
-            changes.push(...compareIndicatorCompetencies(previousItems[index] || null, nextItems[index] || null, previousMonths, nextMonths));
-        }
-    });
-    return changes;
-}
-
-function formatAuditNumber(value) {
-    return value === null || value === undefined ? '(vazio)' : Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 8 });
-}
-
-function formatCompetencyAuditDetails(changes, updatedAt = new Date().toISOString()) {
-    const changedAt = new Date(updatedAt).toLocaleString('pt-BR');
-    return [
-        `Data/hora da atualização no Dashboard: ${changedAt}.`,
-        'A data de atualização não identifica a data do evento de origem.',
-        ...changes.map(change => `${change.indicator} · Setor: ${change.sector} · Competência: ${change.competency} · ${change.isRetroactive ? 'Alteração retroativa (anterior à competência mais recente disponível)' : 'Alteração na competência mais recente disponível'} · valor anterior: ${formatAuditNumber(change.previousValue)} · novo valor: ${formatAuditNumber(change.newValue)}`)
-    ].join('\n');
-}
-
-function logCompetencyChanges(action, changes, updatedAt = new Date().toISOString(), source = '') {
-    if (!changes.length) return registrarLog(action, `${source ? `Origem: ${source}. ` : ''}Nenhuma competência teve alteração de valor.`);
-    return registrarLog(action, `${source ? `Origem: ${source}.\n` : ''}${formatCompetencyAuditDetails(changes, updatedAt)}`);
+function getCivilMonthValue(item, label) {
+    const index = mesesLabels.findIndex(source => Competencies.parse(source, unresolvedCalendar ? 2026 : null)?.label === label);
+    return item?.valores?.[index] ?? null;
 }
 
 async function loadCompetencyAuditHistory() {
@@ -1793,35 +1792,19 @@ async function loadCompetencyAuditHistory() {
     }
 }
 
-function applyIndicatorUpdateMetadata(indicators, previousIndicators = currentData, updatedAt = new Date().toISOString()) {
-    const previousByIdentity = groupIndicatorsByIdentity(previousIndicators);
-
-    return indicators.map(item => {
-        const previous = previousByIdentity.get(getIndicatorIdentity(item.setor, item.indicador))?.shift();
-        const updated = { ...item };
-        if (indicatorValuesChanged(previous, updated.valores)) {
-            updated.ultimaAtualizacao = updatedAt;
-        } else if (previous?.ultimaAtualizacao) {
-            updated.ultimaAtualizacao = previous.ultimaAtualizacao;
-        } else {
-            delete updated.ultimaAtualizacao;
-        }
-        if (updated.direcaoDesempenho === undefined && previous?.direcaoDesempenho !== undefined) {
-            updated.direcaoDesempenho = previous.direcaoDesempenho;
-        }
-        return updated;
-    });
-}
-
 function formatIndicatorUpdatedAt(value) {
     if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return 'Data não disponível (registro legado)';
     return new Date(value).toLocaleString('pt-BR');
 }
 
-const getChartMonthData = getMonthlyData;
+function expandedCalendar(labels) {
+    const years = new Set(labels.map(label => Competencies.parse(label)?.year).filter(Boolean));
+    if (activeYear !== null) years.add(activeYear);
+    return Competencies.sort([...years].flatMap(year => Competencies.yearLabels(year)));
+}
 
 function getDashboardMonthLabels() {
-    return [...new Set(mesesLabels.filter(isMonthLabel))];
+    return activeYear === null ? [...new Set(mesesLabels)] : Competencies.yearLabels(activeYear);
 }
 
 function updateDashboardMonthSummary(availableMonths = getDashboardMonthLabels()) {
@@ -1872,23 +1855,19 @@ function renderDashboardMonthFilter() {
     updateDashboardMonthSummary(availableMonths);
 }
 
-function getSelectedDashboardMonthLabels(labels = mesesLabels) {
-    const monthLabels = labels.filter(isMonthLabel);
-    return selectedDashboardMonths === null
-        ? monthLabels
-        : monthLabels.filter(month => selectedDashboardMonths.includes(month));
+function getSelectedDashboardMonthLabels() {
+    const labels = getDashboardMonthLabels();
+    return selectedDashboardMonths === null ? labels : labels.filter(label => selectedDashboardMonths.includes(label));
 }
 
 function getDashboardChartData(item) {
-    const { labels, values } = getChartMonthData(item);
-    const monthIndexes = labels
-        .map((_, index) => index)
-        .filter(index => selectedDashboardMonths === null || selectedDashboardMonths.includes(labels[index]));
+    const labels = getSelectedDashboardMonthLabels();
+    return { labels, values: labels.map(label => activeYear === null ? getValueForCompetency(item, label) : getCivilMonthValue(item, label)) };
+}
 
-    return {
-        labels: monthIndexes.map(index => labels[index]),
-        values: monthIndexes.map(index => values[index] ?? null)
-    };
+function getPreviousCalendarValue(item, label) {
+    const month = Competencies.parse(label, unresolvedCalendar ? 2026 : null);
+    return month?.year ? getCivilMonthValue(item, Competencies.labelAt(month.ordinal - 1)) : null;
 }
 
 const INTELLIGENCE_DIRECTION_LABELS = {
@@ -1969,7 +1948,6 @@ function updateIndicatorDirection(index, directionValue) {
     markStateDirty();
     renderGovernanceDashboard();
     renderIntelligenceDashboard();
-    registrarLog('CONFIGURAÇÃO DE DIREÇÃO', `${item.indicador} (${item.setor}): ${INTELLIGENCE_DIRECTION_LABELS[previousDirection] || 'pendente'} → ${INTELLIGENCE_DIRECTION_LABELS[direction] || 'pendente'}`);
 }
 
 function getIntelligenceDirection(item) {
@@ -1978,22 +1956,16 @@ function getIntelligenceDirection(item) {
         : null;
 }
 
-function getIntelligencePoints(item, periodMode = 'dashboard') {
-    const monthly = getMonthlyData(item);
-    let points = monthly.labels.map((month, index) => ({
-        month,
-        index,
-        value: monthly.values[index]
-    })).filter(point => point.value !== null && point.value !== undefined && Number.isFinite(Number(point.value)))
-        .map(point => ({ ...point, value: Number(point.value) }));
-
-    if (periodMode === 'dashboard' && selectedDashboardMonths !== null) {
-        points = points.filter(point => selectedDashboardMonths.includes(point.month));
-    } else if (periodMode === 'last3') {
-        points = points.slice(-3);
-    } else if (periodMode === 'last6') {
-        points = points.slice(-6);
-    }
+function getIntelligencePoints(item, periodMode = 'dashboard', end = null) {
+    const data = periodMode === 'dashboard' ? getDashboardChartData(item) : getMonthlyData(item);
+    let points = data.labels.flatMap((label, index) => {
+        const value = data.values[index];
+        const month = Competencies.parse(label, unresolvedCalendar ? 2026 : null);
+        return typeof value === 'number' && Number.isFinite(value) && (end === null || (month?.ordinal != null && month.ordinal <= end))
+            ? [{ month: month?.label ?? label, index: month?.ordinal ?? index, value }] : [];
+    }).sort((a, b) => a.index - b.index);
+    if (periodMode === 'last3') points = points.slice(-3);
+    else if (periodMode === 'last6') points = points.slice(-6);
     return points;
 }
 
@@ -2049,27 +2021,30 @@ function getIntelligenceSeverityForChange(item, change, changePercent) {
     return 'INFORMATIVO';
 }
 
-function generateAutomaticAnalyses({ periodMode = 'dashboard', sector = 'TODOS', indicatorIndex = 'TODOS' } = {}) {
+function generateAutomaticAnalyses({ periodMode = 'dashboard', sector = 'TODOS', indicatorIndex = 'TODOS', end = null, freshness = true } = {}) {
     const analyses = [];
-    const eligible = currentData
-        .map((item, index) => ({ item, index }))
-        .filter(({ item, index }) => (sector === 'TODOS' || item.setor === sector)
-            && (indicatorIndex === 'TODOS' || String(index) === String(indicatorIndex)));
+    const candidates = indicatorIndex === 'TODOS' ? currentData.map((item, index) => ({ item, index }))
+        : [{ item: currentData[indicatorIndex], index: Number(indicatorIndex) }];
+    const eligible = candidates.filter(({ item }) => item && (sector === 'TODOS' || item.setor === sector));
 
     eligible.forEach(({ item, index }) => {
-        const points = getIntelligencePoints(item, periodMode);
+        const points = getIntelligencePoints(item, periodMode, end);
+        const current = points.at(-1);
         const direction = getIntelligenceDirection(item);
         const base = {
             indicator: item.indicador || 'Indicador sem nome',
             sector: item.setor || 'Setor não informado',
             indicatorIndex: index,
+            indicatorId: item.id ?? `indice:${index}`,
+            competency: current?.month ?? null,
+            lastUpdated: item.ultimaAtualizacao,
             direction,
             unit: item.und || '',
             points
         };
         const add = analysis => analyses.push({ ...base, ...analysis });
 
-        if (typeof item.ultimaAtualizacao !== 'string' || !Number.isFinite(Date.parse(item.ultimaAtualizacao))) {
+        if (freshness && current && (typeof item.ultimaAtualizacao !== 'string' || !Number.isFinite(Date.parse(item.ultimaAtualizacao)))) {
             add({
                 category: 'freshness',
                 severity: 'INFORMATIVO',
@@ -2083,7 +2058,7 @@ function generateAutomaticAnalyses({ periodMode = 'dashboard', sector = 'TODOS',
                 recommendation: 'A data será registrada automaticamente quando os valores deste indicador forem alterados ou importados.',
                 calculation: 'Campo ultimaAtualizacao ausente ou inválido; não foi estimada a idade do dado.'
             });
-        } else {
+        } else if (freshness && current) {
             const ageDays = Math.floor((Date.now() - Date.parse(item.ultimaAtualizacao)) / 86400000);
             if (ageDays >= 45) {
                 add({
@@ -2102,7 +2077,7 @@ function generateAutomaticAnalyses({ periodMode = 'dashboard', sector = 'TODOS',
             }
         }
 
-        if (points.length < 2) {
+        if (!current) {
             add({
                 category: 'insufficient',
                 severity: 'INFORMATIVO',
@@ -2123,12 +2098,20 @@ function generateAutomaticAnalyses({ periodMode = 'dashboard', sector = 'TODOS',
             return;
         }
 
-        const current = points[points.length - 1];
-        const previous = points[points.length - 2];
-        const change = current.value - previous.value;
-        const changePercent = previous.value === 0 ? null : (change / Math.abs(previous.value)) * 100;
+        const civil = Competencies.parse(current.month, unresolvedCalendar ? 2026 : null);
+        const previousLabel = civil?.year ? Competencies.labelAt(civil.ordinal - 1) : null;
+        const previousValue = previousLabel ? getPreviousCalendarValue(item, current.month) : null;
+        const previous = previousValue === null ? null : { month: previousLabel, value: previousValue };
+        const change = previous ? current.value - previous.value : null;
+        const changePercent = previous && previous.value !== 0 ? (change / Math.abs(previous.value)) * 100 : null;
+        if (!previous && freshness) {
+            add({ category: 'insufficient', severity: 'INFORMATIVO', title: 'Sem base para variação mensal',
+                period: current.month, current: current.value, previous: null, change: null, changePercent: null,
+                explanation: `Sem valor na competência imediatamente anterior${previousLabel ? ' (' + previousLabel + ')' : ''}.`,
+                recommendation: 'Confira o mês anterior antes de comparar.', calculation: 'Variação mensal indisponível.' });
+        }
 
-        if (change !== 0) {
+        if (change !== null && change !== 0) {
             const movement = change > 0 ? 'aumento' : 'redução';
             const directionText = !direction || direction === 'neutro'
                 ? 'A variação é descritiva; a direção de desempenho não permite afirmar melhora ou piora.'
@@ -2138,7 +2121,7 @@ function generateAutomaticAnalyses({ periodMode = 'dashboard', sector = 'TODOS',
             add({
                 category: 'variation',
                 severity: getIntelligenceSeverityForChange(item, change, changePercent),
-                title: `${movement[0].toUpperCase()}${movement.slice(1)} em relação ao registro anterior`,
+                title: `${movement[0].toUpperCase()}${movement.slice(1)} em relação ao mês anterior`,
                 period: `${previous.month} → ${current.month}`,
                 current: current.value,
                 previous: previous.value,
@@ -2293,9 +2276,7 @@ function getIntelligencePeriodLabel(mode) {
     if (mode === 'last3') return 'Últimos 3 registros válidos por indicador';
     if (mode === 'last6') return 'Últimos 6 registros válidos por indicador';
     if (mode === 'all') return 'Todo o histórico disponível';
-    const months = selectedDashboardMonths === null
-        ? mesesLabels.filter(isMonthLabel)
-        : selectedDashboardMonths;
+    const months = getSelectedDashboardMonthLabels();
     return months.length ? months.join(', ') : 'Nenhum mês selecionado no Dashboard';
 }
 
@@ -2418,11 +2399,12 @@ async function renderIntelligenceDashboard() {
 // ============================================================================
 
 let currentIntelligenceSubtab = 'alerts';
-const ALERT_READ_STORAGE_KEY = 'dgranel_alerts_read_v1';
+const ALERT_READ_STORAGE_KEY = 'dgranel_alerts_read_v2';
+const alertReadStorageKey = () => ALERT_READ_STORAGE_KEY + '.' + (currentSession?.user?.id ?? 'local');
 
 function getReadAlertIds() {
     try {
-        const stored = localStorage.getItem(ALERT_READ_STORAGE_KEY);
+        const stored = localStorage.getItem(alertReadStorageKey());
         return stored ? new Set(JSON.parse(stored)) : new Set();
     } catch {
         return new Set();
@@ -2431,21 +2413,14 @@ function getReadAlertIds() {
 
 function saveReadAlertIds(readSet) {
     try {
-        localStorage.setItem(ALERT_READ_STORAGE_KEY, JSON.stringify([...readSet]));
+        localStorage.setItem(alertReadStorageKey(), JSON.stringify([...readSet]));
     } catch (err) {
         console.warn('Falha ao persistir estado de leitura no localStorage:', err);
     }
 }
 
 function computeAlertFingerprint(indicatorKey, category, competency) {
-    const raw = `${indicatorKey}||${category}||${competency}`.toLowerCase();
-    let hash = 0;
-    for (let i = 0; i < raw.length; i++) {
-        const char = raw.charCodeAt(i);
-        hash = ((hash << 5) - hash) + char;
-        hash |= 0;
-    }
-    return `alert_${Math.abs(hash).toString(36)}`;
+    return encodeURIComponent(JSON.stringify([indicatorKey, category, competency])).replaceAll("'", '%27');
 }
 
 /**
@@ -2477,7 +2452,7 @@ function buildStandardAlertMessage(category, severity, indicatorName, competency
             return `ALERTA CRÍTICO: O indicador ${name} registrou uma variação desfavorável acentuada na passagem para ${comp}. Necessário averiguar as ocorrências do período.`;
         }
         if (severity === 'ATENCAO') {
-            return `ATENÇÃO: O indicador ${name} apresentou piora em relação à competência anterior (${comp}). Recomenda-se monitorar os próximos fechamentos.`;
+            return `ATENÇÃO: O indicador ${name} apresentou piora em relação à competência anterior (${comp}). Recomenda-se monitorar as próximas competências.`;
         }
         return `RESULTADO POSITIVO: O indicador ${name} apresentou evolução favorável em relação à competência anterior (${comp}). Recomenda-se manter as boas práticas.`;
     }
@@ -2497,60 +2472,33 @@ function buildStandardAlertMessage(category, severity, indicatorName, competency
  * Gera a lista de notificações operacionais unificando regras analíticas determinísticas.
  */
 function generateDeterministicAlerts() {
-    const rawAnalyses = generateAutomaticAnalyses({ periodMode: 'all', sector: 'TODOS', indicatorIndex: 'TODOS' });
-    const readSet = getReadAlertIds();
-    const alertsMap = new Map();
-
-    rawAnalyses.forEach(analysis => {
-        // Ignora análises informativas que não representem eventos de interesse
-        if (analysis.category === 'insufficient') return;
-
-        const indicator = analysis.indicator || 'Indicador';
-        const sector = analysis.sector || 'Geral';
-        const competency = analysis.period || 'Geral';
-        const category = analysis.category || 'variation';
-        const severity = analysis.severity || 'INFORMATIVO';
-        const indicatorKey = `${sector}::${indicator}`;
-
-        const fingerprint = computeAlertFingerprint(indicatorKey, category, competency);
-        const isRead = readSet.has(fingerprint);
-
-        const standardMessage = buildStandardAlertMessage(category, severity, indicator, competency);
-
-        // Se já existe alerta para o mesmo indicador, categoria e período, prioriza a maior severidade (sem duplicar)
-        if (alertsMap.has(fingerprint)) {
-            const existing = alertsMap.get(fingerprint);
-            const severityRank = { CRITICO: 3, ATENCAO: 2, INFORMATIVO: 1 };
-            if ((severityRank[severity] || 0) > (severityRank[existing.severity] || 0)) {
-                existing.severity = severity;
-                existing.title = analysis.title;
-                existing.message = standardMessage;
-                existing.technicalExplanation = analysis.explanation;
-                existing.calculation = analysis.calculation;
-                existing.recommendation = analysis.recommendation;
-            }
-            return;
+    if (unresolvedCalendar) return [];
+    const allowed = new Set(getSelectedDashboardMonthLabels());
+    const rawAnalyses = generateAutomaticAnalyses().filter(analysis => analysis.category === 'freshness');
+    currentData.forEach((item, index) => {
+        for (const point of getIntelligencePoints(item, 'all')) {
+            if (!allowed.has(point.month)) continue;
+            rawAnalyses.push(...generateAutomaticAnalyses({ periodMode: 'all', indicatorIndex: index, end: point.index, freshness: false }));
         }
-
-        alertsMap.set(fingerprint, {
-            id: fingerprint,
-            indicator,
-            sector,
-            competency,
-            category,
-            severity, // 'CRITICO' | 'ATENCAO' | 'INFORMATIVO'
+    });
+    const readSet = getReadAlertIds();
+    return rawAnalyses.filter(analysis => analysis.category !== 'insufficient' && analysis.competency !== null).map(analysis => {
+        const { category, severity, competency, indicator, sector } = analysis;
+        const id = computeAlertFingerprint(analysis.indicatorId, category, competency);
+        const readKey = JSON.stringify(category === 'freshness' ? [id, severity, analysis.lastUpdated]
+            : [id, severity, analysis.current, analysis.previous, analysis.calculation]);
+        return {
+            id, readKey, indicator, sector, competency, category, severity,
             title: analysis.title,
-            message: standardMessage,
+            message: buildStandardAlertMessage(category, severity, indicator, competency),
             technicalExplanation: analysis.explanation,
             calculation: analysis.calculation,
             recommendation: analysis.recommendation,
             indicatorIndex: analysis.indicatorIndex,
-            isRead,
-            detectedAt: analysis.detectedAt || new Date().toLocaleDateString('pt-BR')
-        });
+            isRead: readSet.has(readKey),
+            detectedAt: new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+        };
     });
-
-    return Array.from(alertsMap.values());
 }
 
 function switchIntelligenceSubtab(subtabName) {
@@ -2594,11 +2542,10 @@ function switchIntelligenceSubtab(subtabName) {
 function toggleAlertReadState(alertId) {
     const restoreFocus=document.activeElement?.closest('[data-alert-id]')?.dataset.alertId===alertId;
     const readSet = getReadAlertIds();
-    if (readSet.has(alertId)) {
-        readSet.delete(alertId);
-    } else {
-        readSet.add(alertId);
-    }
+    const alert = generateDeterministicAlerts().find(item => item.id === alertId);
+    if (!alert) return;
+    if (readSet.has(alert.readKey)) readSet.delete(alert.readKey);
+    else readSet.add(alert.readKey);
     saveReadAlertIds(readSet);
     window.DGranelMotion?.retireAlert(alertId);
     renderAlertsList();
@@ -2608,7 +2555,7 @@ function toggleAlertReadState(alertId) {
 function markAllAlertsAsRead() {
     const alerts = generateDeterministicAlerts();
     const readSet = getReadAlertIds();
-    alerts.forEach(a => readSet.add(a.id));
+    alerts.forEach(alert => readSet.add(alert.readKey));
     saveReadAlertIds(readSet);
     renderAlertsList();
     showAlert('Notificações atualizadas', 'Todos os alertas vigentes foram marcados como lidos.', 'success');
@@ -2616,7 +2563,7 @@ function markAllAlertsAsRead() {
 
 function resetAlertsReadState() {
     try {
-        localStorage.removeItem(ALERT_READ_STORAGE_KEY);
+        localStorage.removeItem(alertReadStorageKey());
         renderAlertsList();
         showAlert('Histórico restaurado', 'O status de leitura de todas as notificações foi redefinido.', 'info');
     } catch (err) {
@@ -2645,6 +2592,11 @@ function populateAlertSectorsFilter() {
     if ([...sectorFilter.options].some(opt => opt.value === currentVal)) {
         sectorFilter.value = currentVal;
     }
+}
+
+function refreshPeriodAlerts() {
+    if (currentIntelligenceSubtab === 'alerts' && !document.getElementById('view-intelligence')?.classList.contains('hidden')) renderAlertsList();
+    else updateHeaderAlertsBadge();
 }
 
 function updateHeaderAlertsBadge(explicitCount = null) {
@@ -2812,7 +2764,7 @@ function renderAlertsList() {
 
 // CÁLCULOS ANALÍTICOS DINÂMICOS
 function calcMetrics(item) {
-    const monthly = getMonthlyData(item);
+    const monthly = getDashboardChartData(item);
     const valid = monthly.values.filter(v => v !== null && v !== undefined && !isNaN(v));
     if (valid.length === 0) return { avg: null, min: null, max: null, last: null, lastMonth: '-', status: 'N/A', diff: 0 };
     
@@ -2857,19 +2809,19 @@ function renderKPIs() {
     kpiContainer.innerHTML = '';
 
     document.getElementById('kpiTotalCount')?.replaceChildren(String(currentData.length));
-    document.getElementById('kpiMonthsCount')?.replaceChildren(String(mesesLabels.length));
+    document.getElementById('kpiMonthsCount')?.replaceChildren(String(getSelectedDashboardMonthLabels().length));
 
     kpiCards.filter(card => !card.deleted).forEach(c => {
         if (!dashboardHasWidget('kpi', c.id)) return;
-        const indicator = currentData[c.indicator] || { valores: [] };
-        const monthly = getMonthlyData(indicator);
+        const indicator = currentData[indicatorIndex(c, 'indicator')] || { valores: [] };
+        const monthly = getDashboardChartData(indicator);
         const last = getLastValid(monthly.values, monthly.labels);
         const unit = c.unit || indicator.und || '';
         const tone = ['emerald', 'amber', 'rose', 'sky', 'violet'].includes(c.color) ? c.color : 'sky';
         const emojiDisplay = escapeHtml(c.emoji || '📊');
         const el = document.createElement('div');
         el.className = 'glass-card kpi-card page-load-item';
-        const previous = last.idx > 0 ? monthly.values[last.idx - 1] : null;
+        const previous = getPreviousCalendarValue(indicator, last.month);
         const delta = last.val !== null && previous !== null && previous !== undefined && Number.isFinite(Number(previous)) ? Number(last.val) - Number(previous) : null;
         const direction = getIntelligenceDirection(indicator);
         const favorable = direction === 'maior_melhor' ? delta > 0 : delta < 0;
@@ -2936,7 +2888,7 @@ function openKpiModal(kpiId = null) {
     document.getElementById('kpiConfigEmoji').value = config.emoji || '📊';
     document.getElementById('kpiConfigUnit').value = config.unit || '';
     document.getElementById('kpiConfigColor').value = config.color || 'sky';
-    populateKpiIndicators(config.indicator);
+    populateKpiIndicators(indicatorIndex(config, 'indicator'));
     document.getElementById('modalKpiHeading').innerHTML = kpiId
         ? '<i class="fa-solid fa-pen-to-square text-amber-400"></i> Editar Balão'
         : '<i class="fa-solid fa-chart-simple text-amber-400"></i> Criar Balão';
@@ -2951,6 +2903,7 @@ function saveKpiConfig(event) {
         id,
         title: document.getElementById('kpiConfigTitle').value,
         indicator: parseInt(document.getElementById('kpiConfigIndicator').value),
+        indicatorId: currentData[Number(document.getElementById('kpiConfigIndicator').value)]?.id ?? null,
         emoji: emojiInput || '📊',
         unit: document.getElementById('kpiConfigUnit').value,
         color: document.getElementById('kpiConfigColor').value,
@@ -3047,10 +3000,10 @@ function openChartModal(chartId = null) {
         } else {
             spanField.value = normalizeChartSpan(panelWidth, baseSpan);
         }
-        document.getElementById('chartConfigInd1').value = chartObj.ind1;
-        document.getElementById('chartConfigInd2').value = chartObj.ind2 || '';
-        document.getElementById('chartConfigInd3').value = chartObj.ind3 ?? '';
-        document.getElementById('chartConfigInd4').value = chartObj.ind4 ?? '';
+        for (const field of chartIndicatorFields) {
+            const index = indicatorIndex(chartObj, field);
+            document.getElementById('chartConfigInd' + field.at(-1)).value = index >= 0 ? String(index) : '';
+        }
         document.querySelector(`input[name="chartAxisMode"][value="${chartObj.axisMode || 'single'}"]`).checked = true;
     } else {
         document.getElementById('modalChartHeading').innerHTML = '<i class="fa-solid fa-chart-line text-amber-400"></i> Criar Gráfico Personalizado';
@@ -3157,7 +3110,7 @@ function saveCustomChart(e) {
     const layoutKey = editingDefaultChartId || `canvas_${id}`;
     const changeBaseWidth = widthChanged && !getActiveDashboard()?.chartLayout?.[layoutKey];
     const span = String(changeBaseWidth ? selectedSpan : normalizeChartSpan(spanField.dataset.baseWidth));
-    const chartObject = { id, title, desc, span,...config };
+    const chartObject = useStableReferences({ id, title, desc, span, ...config }, chartIndicatorFields);
 
     if (widthChanged) window.DGranelChartLayout?.setWidth(layoutKey, selectedSpan);
     if (editingDefaultChartId) {
@@ -3292,9 +3245,10 @@ function renderTableHeader() {
         <th class="py-3 px-2 text-center">Unid.</th>
     `;
 
-    mesesLabels.forEach((m, idx) => {
-        const isLast = idx === mesesLabels.length - 1;
-        html += `<th class="py-3 px-2 text-right ${isLast ? 'text-amber-300 font-bold' : ''}">${m}</th>`;
+    const labels = getSelectedDashboardMonthLabels();
+    labels.forEach((m, idx) => {
+        const isLast = idx === labels.length - 1;
+        html += `<th class="py-3 px-2 text-right ${isLast ? 'text-amber-300 font-bold' : ''}">${escapeHtml(m)}</th>`;
     });
 
     html += `
@@ -3348,7 +3302,7 @@ function renderTable() {
     document.getElementById('indicatorResultTotal').textContent = currentData.length;
     if (!filtered.length) {
         const row = document.createElement('tr'), cell = document.createElement('td');
-        cell.colSpan = mesesLabels.length + 8;
+        cell.colSpan = getSelectedDashboardMonthLabels().length + 9;
         const empty = document.createElement('div');
         empty.className = 'indicator-empty';
         const title = document.createElement('strong'), detail = document.createElement('p');
@@ -3370,7 +3324,7 @@ function renderTable() {
     filtered.forEach(item => {
         const origIndex = currentData.indexOf(item);
         const m = calcMetrics(item);
-        const monthly = getMonthlyData(item);
+        const monthly = getDashboardChartData(item);
 
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-800/50 transition border-b border-slate-800/40';
@@ -3418,6 +3372,7 @@ function renderTable() {
 function openDetailModal(index) {
     const modal = document.getElementById('modalDetail');
     modal.classList.remove('hidden');
+    detailModalIndicatorId = currentData[index]?.id ?? null;
     refreshDetailModal(index);
 }
 
@@ -3442,13 +3397,15 @@ function indicatorGoalAnnotations(item) {
 }
 
 function refreshDetailModal(index) {
+    if (detailModalIndicatorId !== null) index = currentData.findIndex(item => item.id === detailModalIndicatorId);
     const item = currentData[index];
     const modal = document.getElementById('modalDetail');
-    if (!item || !modal || modal.classList.contains('hidden')) return;
+    if (!modal || modal.classList.contains('hidden')) return;
+    if (!item) { closeModal('modalDetail'); return; }
 
     detailModalIndex = index;
     const m = calcMetrics(item);
-    const chartMonthData = getMonthlyData(item);
+    const chartMonthData = getDashboardChartData(item);
     const chartLabels = chartMonthData.labels;
 
     document.getElementById('modalDetailSetor').textContent = item.setor;
@@ -3458,7 +3415,7 @@ function refreshDetailModal(index) {
     document.getElementById('modalDetailLastLabel').textContent = `Último Valor (${m.lastMonth})`;
     document.getElementById('modalDetailLast').textContent = fmtVal(m.last, item.und);
     document.getElementById('modalDetailAvg').textContent = fmtVal(m.avg, item.und);
-    document.getElementById('modalDetailDiffLabel').textContent = `Variação (${mesesLabels[0]} -> ${m.lastMonth})`;
+    document.getElementById('modalDetailDiffLabel').textContent = `Variação (${chartMonthData.labels[0] ?? '-'} → ${m.lastMonth})`;
     document.getElementById('modalDetailDiff').textContent = fmtVal(m.diff, item.und);
 
     // Tabela do Modal
@@ -3491,101 +3448,101 @@ function refreshDetailModal(index) {
 }
 
 // GERAR CAMPOS DE INPUT MENSAIS NO FORMULÁRIO DE EDIÇÃO
-function renderMonthlyInputs(valoresArray = []) {
+function renderMonthlyInputs(labels, values = []) {
     const container = document.getElementById('monthlyInputsContainer');
     container.innerHTML = '';
-
-    mesesLabels.forEach((mes, idx) => {
-        const val = (valoresArray[idx] !== undefined && valoresArray[idx] !== null) ? valoresArray[idx] : '';
-        const div = document.createElement('div');
-        div.innerHTML = `
-            <label for="val_${idx}" class="text-[10px] text-slate-400 block mb-0.5">${escapeHtml(mes)}</label>
-            <input type="number" step="any" id="val_${idx}" value="${val}" class="w-full bg-[#070D1E] border border-slate-700 text-slate-100 text-xs rounded-lg p-2 font-mono">
-        `;
-        container.appendChild(div);
+    labels.forEach((month, index) => {
+        const value = values[index] ?? '';
+        const field = document.createElement('div');
+        field.innerHTML = `<label for="val_${index}" class="text-[10px] text-slate-400 block mb-0.5">${escapeHtml(month)}</label>
+            <input type="number" step="any" id="val_${index}" value="${escapeHtml(value)}" class="w-full bg-[#070D1E] border border-slate-700 text-slate-100 text-xs rounded-lg p-2 font-mono">`;
+        container.appendChild(field);
     });
 }
 
-// CRIAR / EDITAR INDICADOR
-function openNewIndicatorModal() {
-    document.getElementById('modalEditHeading').textContent = 'Novo Indicador';
-    document.getElementById('editIndex').value = '-1';
-    populateSectorSelect();
-    document.getElementById('editIndicador').value = '';
-    document.getElementById('editMeta').value = '';
-    document.getElementById('editZeroTarget').checked = false;
-    document.getElementById('editUnd').value = 'Qtd';
-    document.getElementById('editDirection').value = '';
-    
-    renderMonthlyInputs([]);
+function openNewIndicatorModal() { openIndicatorForm(null); }
+function openEditModal(index) { if (currentData[index]) openIndicatorForm(currentData[index]); }
+
+function openIndicatorForm(item) {
+    if (!indicatorWritesReady()) return;
+    const year = activeYear ?? Competencies.localYear();
+    const labels = Competencies.yearLabels(year);
+    editingPeriod = { id: item?.id ?? null, labels, version: pendingTracker.version, revision: stateRevision };
+    document.getElementById('modalEditHeading').textContent = `${item ? 'Editar indicador' : 'Novo indicador'} · ${year}`;
+    document.getElementById('editIndex').value = item ? currentData.indexOf(item) : -1;
+    populateSectorSelect(item?.setor);
+    document.getElementById('editIndicador').value = item?.indicador ?? '';
+    document.getElementById('editMeta').value = item?.meta ?? '';
+    document.getElementById('editZeroTarget').checked = item?.meta === 0 && item.metaZeroConfirmada === true;
+    document.getElementById('editUnd').value = item?.und ?? 'Qtd';
+    document.getElementById('editDirection').value = getIntelligenceDirection(item) ?? '';
+    renderMonthlyInputs(labels, labels.map(label => getValueForCompetency(item, label)));
     document.getElementById('modalEdit').classList.remove('hidden');
 }
 
-function openEditModal(index) {
-    const item = currentData[index];
-    const monthly = getMonthlyData(item);
-    document.getElementById('modalEditHeading').textContent = 'Editar Indicador';
-    document.getElementById('editIndex').value = index;
-    populateSectorSelect(item.setor);
-    document.getElementById('editIndicador').value = item.indicador;
-    document.getElementById('editMeta').value = item.meta ?? '';
-    document.getElementById('editZeroTarget').checked = item.meta === 0 && item.metaZeroConfirmada === true;
-    document.getElementById('editUnd').value = item.und;
-    document.getElementById('editDirection').value = getIntelligenceDirection(item) || '';
-    
-    renderMonthlyInputs(monthly.values);
-    document.getElementById('modalEdit').classList.remove('hidden');
-}
-
-async function saveIndicatorForm(e) {
-    e.preventDefault();
-    const idx = parseInt(document.getElementById('editIndex').value);
-    const metaInput = document.getElementById('editMeta').value.trim();
-    const vals = [];
-
-    mesesLabels.forEach((_, i) => {
-        const inputEl = document.getElementById(`val_${i}`);
-        const v = inputEl ? inputEl.value : '';
-        vals.push(v !== '' ? parseFloat(v) : null);
+function applyPeriodPlan(plan) {
+    if (!plan.changes.length) return;
+    const stamp = new Date().toISOString();
+    const changedIds = new Set(plan.changes.filter(change => change.label).map(change => change.id));
+    const baseline = pendingTracker.reference;
+    const sameCalendar = baseline && (baseline.calendarVersion === 2 || !baseline.mesesLabels.some(month => !Competencies.parse(month)?.year));
+    const byId = new Map((baseline?.indicadores ?? []).map(item => [item.id, item]));
+    const values = plan.items.map(item => {
+        if (!changedIds.has(item.id)) return item;
+        const previous = byId.get(item.id);
+        if (sameCalendar) {
+            const months = [...new Set([...baseline.mesesLabels, ...plan.months])];
+            if (months.every(label => getValueForCompetency(previous, label, baseline.mesesLabels) === getValueForCompetency(item, label, plan.months))) {
+                const { ultimaAtualizacao, ...clean } = item;
+                return previous?.ultimaAtualizacao ? { ...clean, ultimaAtualizacao: previous.ultimaAtualizacao } : clean;
+            }
+        }
+        return { ...item, ultimaAtualizacao: stamp };
     });
-
-    const newItem = {
-        setor: document.getElementById('editSetor').value,
-        indicador: document.getElementById('editIndicador').value,
-        meta: metaInput === '' ? null : Number(metaInput),
-        ...(metaInput !== '' && Number(metaInput) === 0 ? {metaZeroConfirmada: document.getElementById('editZeroTarget').checked} : {}),
-        und: document.getElementById('editUnd').value,
-        direcaoDesempenho: document.getElementById('editDirection').value || null,
-        valores: vals
-    };
-
-    const previousItem = idx >= 0 ? currentData[idx] : null;
-    if(previousItem?.id!=null)newItem.id=previousItem.id;
-    const updatedAt = new Date().toISOString();
-    const competencyChanges = compareIndicatorCompetencies(previousItem, newItem, mesesLabels, mesesLabels);
-    if (indicatorValuesChanged(previousItem, newItem.valores)) {
-        newItem.ultimaAtualizacao = updatedAt;
-    } else if (previousItem?.ultimaAtualizacao) {
-        newItem.ultimaAtualizacao = previousItem.ultimaAtualizacao;
-    }
-
-    if (idx === -1) {
-        currentData.push(newItem);
-    } else {
-        currentData[idx] = newItem;
-    }
-
-    saveData(currentData);
-    if (competencyChanges.length) {
-        await logCompetencyChanges('ALTERAÇÃO DE VALORES', competencyChanges, updatedAt);
-    } else {
-        await registrarLog(idx === -1 ? 'CRIAÇÃO DE INDICADOR' : 'ATUALIZAÇÃO DE CADASTRO', `Indicador: ${newItem.indicador} · Setor: ${newItem.setor} · Sem alteração de valores mensais.`);
-    }
-    closeModal('modalEdit');
+    mesesLabels = plan.months;
+    calendarVersion = 2;
+    saveData(values);
     initSystem();
 }
 
+function saveIndicatorForm(event) {
+    event.preventDefault();
+    if (!editingPeriod || !indicatorWritesReady()) return;
+    if (editingPeriod.version !== pendingTracker.version || editingPeriod.revision !== stateRevision) {
+        showAlert('Base alterada', 'Reabra o formulário para revisar a versão atual do indicador.', 'warning');
+        return;
+    }
+    const metadata = id => document.getElementById(id).value.trim();
+    const meta = metadata('editMeta');
+    const record = {
+        id: editingPeriod.id ?? undefined,
+        setor: metadata('editSetor'),
+        indicador: metadata('editIndicador'),
+        meta: meta === '' ? null : Number(meta),
+        metaZeroConfirmada: meta !== '' && Number(meta) === 0 && document.getElementById('editZeroTarget').checked,
+        und: metadata('editUnd'),
+        direcaoDesempenho: metadata('editDirection') || null,
+        values: new Map(editingPeriod.labels.map((label, index) => {
+            const input = document.getElementById(`val_${index}`);
+            return [label, input.value === '' ? null : Number(input.value)];
+        }))
+    };
+    if (!record.setor || !record.indicador || (record.meta !== null && !Number.isFinite(record.meta)) ||
+        [...record.values.values()].some(value => value !== null && !Number.isFinite(value))) {
+        showAlert('Dados inválidos', 'Confira o indicador, a meta e os valores mensais antes de aplicar.', 'error');
+        return;
+    }
+    if (record.id === undefined) record.id = crypto.randomUUID();
+    try {
+        applyPeriodPlan(Competencies.plan(currentData, mesesLabels, { records: [record], updateCatalog: true }, () => crypto.randomUUID()));
+        closeModal('modalEdit');
+    } catch (error) {
+        showAlert('Edição não aplicada', error.message, 'error');
+    }
+}
+
 async function deleteIndicator(index) {
+    if (!indicatorWritesReady()) return;
     const item = currentData[index];
     if (!item) return;
     const decision = await fireThemedAlert({
@@ -3599,10 +3556,8 @@ async function deleteIndicator(index) {
     });
     if (!decision.isConfirmed || currentData[index] !== item) return;
 
-    const indicatorName = item.indicador;
     currentData.splice(index, 1);
     saveData(currentData);
-    await registrarLog('EXCLUSÃO DE INDICADOR', `Indicador excluído: ${indicatorName}`);
     initSystem();
 }
 
@@ -3610,8 +3565,10 @@ function closeModal(id) {
     if(id==='modalChartConfig'){chartConfigPreview?.destroy();chartConfigPreview=null;}
     window.DGranelMotion?.retireModal(document.getElementById(id));
     document.getElementById(id).classList.add('hidden');
+    if (id === 'modalEdit') editingPeriod = null;
     if (id === 'modalDetail') {
         detailModalIndex = null;
+        detailModalIndicatorId = null;
         if (modalChartInst) {
             modalChartInst.destroy();
             modalChartInst = null;
@@ -3718,61 +3675,103 @@ async function carregarLogsAuditoria() {
     }
 }
 
-// AUDITORIA JSON
+// Importações são revisadas antes de entrar no rascunho compartilhado.
 function updateJSONEditor() {
-    document.getElementById('jsonEditor').value = JSON.stringify(currentData, null, 2);
+    const view = unresolvedCalendar
+        ? { version: 1, rotulosOriginais: mesesLabels, indicadores: currentData }
+        : { version: 2, competencias: getSelectedDashboardMonthLabels(), indicadores: currentData.map(item => ({ ...item, valores: getDashboardChartData(item).values })) };
+    document.getElementById('jsonEditor').value = JSON.stringify(view, null, 2);
 }
 
 function copyRawJSON() {
+    if (unresolvedCalendar) {
+        showAlert('Calendário legado', 'Confirme o ano de origem antes de exportar competências.', 'warning');
+        return;
+    }
     navigator.clipboard.writeText(document.getElementById('jsonEditor').value);
-    showAlert('Sucesso!', 'JSON copiado para a área de transferência!', 'success');
+    showAlert('JSON copiado', 'O arquivo inclui as competências do recorte selecionado.', 'success');
 }
 
 function applyRawJSON() {
     try {
-        const parsed = JSON.parse(document.getElementById('jsonEditor').value);
-        if (!Array.isArray(parsed)) throw new Error('A raiz do JSON deve ser uma lista de indicadores.');
-        const previousData = currentData;
-        const updatedAt = new Date().toISOString();
-        const updatedData = applyIndicatorUpdateMetadata(parsed, previousData, updatedAt);
-        const competencyChanges = collectCompetencyChanges(previousData, updatedData, mesesLabels, mesesLabels);
-        saveData(updatedData);
-        initSystem();
-        logCompetencyChanges(competencyChanges.length ? 'ALTERAÇÃO DE VALORES VIA JSON' : 'IMPORTAÇÃO JSON', competencyChanges, updatedAt, `Editor JSON; ${updatedData.length} indicadores`);
-        showAlert('Sucesso!', 'Alterações salvas com sucesso!', 'success');
-    } catch(error) {
-        showAlert('Erro na validação', error.message || 'Verifique a sintaxe do JSON.', 'error');
+        const value = JSON.parse(document.getElementById('jsonEditor').value);
+        showImportPreview('JSON', { legacyJson: Array.isArray(value) }, (year, labels) =>
+            Competencies.json(value, labels, normalizeIndicatorDirection));
+    } catch (error) {
+        showAlert('JSON inválido', error.message, 'error');
     }
 }
 
-// IMPORTAR / EXPORTAR DADOS
+function showImportPreview(source, options, read) {
+    const get = id => document.getElementById(id);
+    const dialog = get('importPreviewDialog');
+    const error = get('importPreviewStatus');
+    const list = get('importPreviewChanges');
+    const apply = get('applyImportPreview');
+    const year = get('importSourceYear');
+    const labels = get('importSourceCalendar');
+    const needsLabels = options.legacyJson === true;
+    get('importPreviewSource').textContent = source;
+    year.value = '';
+    labels.value = '';
+    labels.parentElement.hidden = !needsLabels;
+    year.parentElement.hidden = true;
+    const recalculate = () => {
+        apply.disabled = true;
+        error.textContent = '';
+        list.replaceChildren();
+        if (needsLabels && !labels.value.trim()) {
+            error.textContent = 'Informe o mês e ano de cada posição da lista original.';
+            return;
+        }
+        try {
+            const input = read(Competencies.yearNumber(year.value), needsLabels ? labels.value.split(/[;,\n]+/).map(value => value.trim()) : null);
+            year.parentElement.hidden = !input.needsYear && !year.value;
+            if (input.needsYear) {
+                error.textContent = 'Escolha o ano de referência das colunas que trazem somente o mês.';
+                return;
+            }
+            if (!supabaseStateLoaded || !supabaseReady || unresolvedCalendar) {
+                error.textContent = unresolvedCalendar ? 'Confirme o calendário da base legada antes de aplicar o arquivo.' : 'Carregue a base compartilhada antes de aplicar o arquivo.';
+                return;
+            }
+            const plan = Competencies.plan(currentData, mesesLabels, input, () => crypto.randomUUID());
+            error.textContent = plan.changes.length ? `${plan.changes.length} alteração(ões). Confira o período e os valores.` : 'Nenhuma alteração. Os valores já correspondem à base.';
+            for (const change of plan.changes) {
+                const item = document.createElement('li');
+                const values = change.label ? ` · ${change.label} · ${change.before ?? 'Sem dado'} → ${change.after ?? 'Sem dado'}` : '';
+                item.textContent = `${change.kind} · ${change.setor ? change.setor + ' · ' : ''}${change.indicador}${values}`;
+                list.append(item);
+            }
+            const reference = pendingTracker.version, revision = stateRevision, epoch = sessionEpoch;
+            apply.disabled = !plan.changes.length;
+            apply.onclick = () => {
+                if (epoch !== sessionEpoch || revision !== stateRevision || reference !== pendingTracker.version || !supabaseReady || !supabaseStateLoaded) {
+                    recalculate();
+                    error.textContent = 'A base mudou. Revise a prévia atualizada antes de aplicar.';
+                    return;
+                }
+                applyPeriodPlan(plan);
+                dialog.close();
+                window.PendingChangesUI?.open();
+            };
+        } catch (failure) { error.textContent = failure.message; }
+    };
+    year.oninput = labels.oninput = recalculate;
+    recalculate();
+    if (!dialog.open) dialog.showModal();
+}
+
 function setupDragAndDrop() {
     const dropZone = document.getElementById('dropZone');
     const fileInput = document.getElementById('csvFileInput');
-
-    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(e => dropZone.addEventListener(e, p => { p.preventDefault(); p.stopPropagation(); }));
-    dropZone.addEventListener('drop', e => { if (e.dataTransfer.files.length) processCSV(e.dataTransfer.files[0]); });
-    fileInput.addEventListener('change', e => { if (e.target.files.length) processCSV(e.target.files[0]); });
-}
-
-// Limpeza de caracteres invisíveis e BOM do Excel
-function cleanStr(str) {
-    if (str === null || str === undefined) return '';
-    return String(str).replace(/^\ufeff/, '').trim();
-}
-
-// Leitor numérico flexível (suporta %, R$, vírgula e ponto)
-function parsePtNum(val) {
-    if (val === null || val === undefined) return null;
-    let str = cleanStr(val).replace(/%/g, '').replace(/R\$/g, '').trim();
-    if (str === '' || str === '-' || str.toLowerCase() === 'none' || str.startsWith('#')) return null;
-    
-    // Converte formato brasileiro (1.234,56) para float padrão (1234.56)
-    if (str.includes(',')) {
-str = str.replace(/\./g, '').replace(',', '.');
-    }
-    let num = parseFloat(str);
-    return isNaN(num) ? null : num;
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(event => dropZone.addEventListener(event, pointer => { pointer.preventDefault(); pointer.stopPropagation(); }));
+    dropZone.addEventListener('drop', event => { if (event.dataTransfer.files.length) processCSV(event.dataTransfer.files[0]); });
+    fileInput.addEventListener('change', event => {
+        const file = event.target.files[0];
+        if (file) processCSV(file);
+        event.target.value = '';
+    });
 }
 
 function normalizeIndicatorDirection(value) {
@@ -3783,53 +3782,8 @@ function normalizeIndicatorDirection(value) {
     return null;
 }
 
-function getIndicatorIdentity(sector, indicator) {
-    const normalize = value => String(value || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    return `${normalize(sector)}::${normalize(indicator)}`;
-}
+function getIndicatorIdentity(sector, indicator) { return Competencies.identity(sector, indicator); }
 
-function groupIndicatorsByIdentity(indicators) {
-    const groups = new Map();
-    (Array.isArray(indicators) ? indicators : []).forEach(item => {
-        const identity = getIndicatorIdentity(item.setor, item.indicador);
-        if (!groups.has(identity)) groups.set(identity, []);
-        groups.get(identity).push(item);
-    });
-    return groups;
-}
-
-function mergeImportedIndicators(previousIndicators, importedIndicators, previousMonths, importedMonths) {
-    const mergedMonths = [...new Set([...previousMonths, ...importedMonths])];
-    const importedGroups = groupIndicatorsByIdentity(importedIndicators);
-    const consumed = new Map();
-    const mergedIndicators = previousIndicators.map(previous => {
-        const identity = getIndicatorIdentity(previous.setor, previous.indicador);
-        const occurrence = consumed.get(identity) || 0;
-        consumed.set(identity, occurrence + 1);
-        const incoming = importedGroups.get(identity)?.[occurrence];
-        const values = mergedMonths.map(month => importedMonths.includes(month)
-            ? getValueForCompetency(incoming, month, importedMonths)
-            : getValueForCompetency(previous, month, previousMonths));
-
-        return { ...previous, valores: values };
-    });
-
-    importedGroups.forEach((items, identity) => {
-        const alreadyConsumed = consumed.get(identity) || 0;
-        items.slice(alreadyConsumed).forEach(incoming => {
-            mergedIndicators.push({
-                ...incoming,
-                valores: mergedMonths.map(month => importedMonths.includes(month)
-                    ? getValueForCompetency(incoming, month, importedMonths)
-                    : null)
-            });
-        });
-    });
-
-    return { indicators: mergedIndicators, months: mergedMonths };
-}
-
-// Processador de arquivo com detecção de encoding UTF-8 / ISO
 function processCSV(file) {
     const reader = new FileReader();
     reader.onload = function(e) {
@@ -3845,107 +3799,26 @@ if (content.includes('\uFFFD')) {
     reader.readAsText(file, "UTF-8");
 }
 
-// Parser universal flexível
-function parseCSVContent(csvText, sourceName = "CSV", silencioso = false) {
+function parseCSVContent(csvText, sourceName = 'CSV') {
     Papa.parse(csvText, {
-skipEmptyLines: 'greedy',
-complete: function(results) {
-    const rows = results.data;
-    let newParsed = [];
-    let headerIndex = -1;
-
-    // Busca inteligente pelo cabeçalho (independe de acento ou caixa alta/baixa)
-    for (let i = 0; i < rows.length; i++) {
-        const r = rows[i].map(c => cleanStr(c).toLowerCase());
-        const temSetor = r.some(c => c === 'setor');
-        const temIndicador = r.some(c => c.includes('indicador'));
-        
-        if (temSetor && temIndicador) {
-            headerIndex = i;
-            break;
+        skipEmptyLines: 'greedy',
+        complete: results => {
+            if (results.errors?.length) {
+                showAlert('CSV inválido', 'Confira os delimitadores e as aspas do arquivo.', 'error');
+                return;
+            }
+            showImportPreview(sourceName, {}, year => Competencies.csv(results.data, year, normalizeIndicatorDirection));
         }
-    }
-
-    if (headerIndex === -1) {
-        showAlert('Cabeçalho não encontrado', "Não foi possível identificar o cabeçalho com 'Setor' e 'Indicador' na planilha.", 'error');
-        return;
-    }
-
-    const headerRow = rows[headerIndex].map(c => cleanStr(c));
-    const previousMonths = [...mesesLabels];
-    const previousData = currentData;
-    const normalizedHeaders = headerRow.map(header => header.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, ''));
-    const directionColumnIndex = normalizedHeaders.findIndex(header => ['direcao', 'direcaodesempenho', 'direcaodedesempenho'].includes(header));
-    const savedDirections = groupIndicatorsByIdentity(previousData);
-    const directionOccurrences = new Map();
-    
-    // Identifica onde começam os meses sem tratar a coluna Ano como dado mensal
-    const metadataHeaders = new Set([
-        'setor', 'indicador', 'meta', 'und', 'unidade', 'direcao', 'direção', 'direcao de desempenho', 'ano'
-    ]);
-    const monthRegex = /^(jan|janeiro|fev|fevereiro|mar|março|marco|abr|abril|mai|maio|jun|junho|jul|julho|ago|agosto|setembro|out|outubro|nov|novembro|dez|dezembro|\d{1,2}\/\d{2,4})/i;
-    let valStartIdx = -1;
-    let lastMetadataIdx = -1;
-
-    headerRow.forEach((header, index) => {
-        const normalizedHeader = header.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        if (metadataHeaders.has(normalizedHeader)) lastMetadataIdx = index;
-        if (valStartIdx === -1 && monthRegex.test(normalizedHeader)) valStartIdx = index;
-    });
-
-    // A planilha sem nomes de mês ainda deve ignorar todas as colunas de cadastro.
-    if (valStartIdx === -1) valStartIdx = lastMetadataIdx + 1;
-
-    const monthIndexes = headerRow
-        .map((header, index) => ({ header, index }))
-        .filter(({ header, index }) => index >= valStartIdx && isMonthLabel(header));
-    const extractedMonths = monthIndexes.map(({ header }) => header);
-
-    // Extrai as linhas de dados
-    for (let i = headerIndex + 1; i < rows.length; i++) {
-        const row = rows[i].map(c => cleanStr(c));
-        if (row.length > 1 && row[0] !== '') {
-            const identity = getIndicatorIdentity(row[0], row[1] || '');
-            const occurrence = directionOccurrences.get(identity) || 0;
-            directionOccurrences.set(identity, occurrence + 1);
-            const direction = directionColumnIndex >= 0
-                ? normalizeIndicatorDirection(row[directionColumnIndex])
-                : getIntelligenceDirection(savedDirections.get(identity)?.[occurrence]) || null;
-            newParsed.push({
-                setor: row[0],
-                indicador: row[1] || '',
-                meta: parsePtNum(row[2]),
-                und: row[3] || 'Qtd',
-                direcaoDesempenho: direction,
-                valores: monthIndexes.map(({ index }) => parsePtNum(row[index]))
-            });
-        }
-    }
-
-    if (newParsed.length > 0) {
-        const merged = mergeImportedIndicators(previousData, newParsed, previousMonths, extractedMonths);
-        const nextMonths = merged.months;
-        const updatedAt = new Date().toISOString();
-        const updatedData = applyIndicatorUpdateMetadata(merged.indicators, previousData, updatedAt);
-        const competencyChanges = collectCompetencyChanges(previousData, updatedData, previousMonths, nextMonths);
-        if (nextMonths.length) syncMonthLabels(nextMonths);
-        saveData(updatedData);
-        initSystem();
-        logCompetencyChanges(competencyChanges.length ? 'ALTERAÇÃO DE VALORES VIA CSV' : 'IMPORTAÇÃO CSV', competencyChanges, updatedAt, `${sourceName}; ${updatedData.length} indicadores`);
-        if (!silencioso) {
-            showAlert('Sucesso!', `${updatedData.length} indicadores atualizados com ${mesesLabels.length} meses.`, 'success');
-        }
-    } else {
-        if (!silencioso) {
-            showAlert('Nenhum dado válido', 'Nenhum dado válido encontrado abaixo da linha de cabeçalho.', 'warning');
-        }
-    }
-}
     });
 }
 
 function exportToCSV() {
-    const headers = ['Setor', 'Indicador', 'Meta', 'Und.', 'Direção', ...mesesLabels];
+    if (unresolvedCalendar) {
+        showAlert('Calendário legado', 'Confirme o ano de origem antes de exportar competências.', 'warning');
+        return;
+    }
+    const labels = getSelectedDashboardMonthLabels();
+    const headers = ['Setor', 'Indicador', 'ID', 'Meta', 'Und.', 'Direção', ...labels];
     const escapeCSV = value => {
         const text = value === null || value === undefined ? '' : String(value);
         return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -3954,10 +3827,11 @@ function exportToCSV() {
     const rows = currentData.map(item => [
         item.setor,
         item.indicador,
+        item.id,
         item.meta,
         item.und,
         item.direcaoDesempenho || '',
-        ...mesesLabels.map((_, index) => item.valores?.[index] ?? '')
+        ...getDashboardChartData(item).values
     ]);
 
     const csv = [headers, ...rows]
@@ -3969,7 +3843,7 @@ function exportToCSV() {
     const timestamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
 
     link.href = url;
-    link.download = `dashboard-operacional-${timestamp}.csv`;
+    link.download = `dashboard-operacional-${activeYear ?? 'competencias'}-${timestamp}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -3979,23 +3853,15 @@ function exportToCSV() {
 
 function resetData() {
     fireThemedAlert({
-        title: 'Restaurar dados padrões?',
-        text: 'Os dados atuais e a logo personalizada serão substituídos pelos dados originais da D\'Granel. Esta ação não pode ser desfeita.',
+        title: 'Restaurar visual padrão?',
+        text: 'Reconfigura os painéis, gráficos, KPIs e a logo. Os indicadores e seus lançamentos serão preservados.',
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#f43f5e',
-        cancelButtonColor: '#1e293b',
-        confirmButtonText: '<i class="fa-solid fa-rotate-left"></i> Sim, restaurar',
-        cancelButtonText: 'Cancelar',
-        background: '#111C38',
-        color: '#f8fafc'
+        confirmButtonText: 'Restaurar visual',
+        cancelButtonText: 'Cancelar'
     }).then(result => {
         if (!result.isConfirmed) return;
-
         resetLogo();
-        mesesLabels = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul'];
-        loadStoredData();
-        loadStoredSectors();
         loadStoredCharts();
         loadStoredKpis();
         loadStoredDefaultCharts();
@@ -4005,15 +3871,5 @@ function resetData() {
         applyTheme(preferredTheme());
         initSystem();
         markStateDirty();
-        registrarLog('RESTAURAÇÃO DE DADOS', 'Dados padrões restaurados.');
-
-        fireThemedAlert({
-            title: 'Dados restaurados!',
-            text: 'Os dados padrões foram carregados.',
-            icon: 'success',
-            background: '#111C38',
-            color: '#f8fafc',
-            confirmButtonColor: '#EAB308'
-        });
     });
 }

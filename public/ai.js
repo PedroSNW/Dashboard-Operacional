@@ -48,6 +48,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const question = input.value.trim();
         if (!question || button.disabled) return;
         const owner = currentSession?.user?.id;
+        const period = getSelectedDashboardMonthLabels();
+        const requestKey = JSON.stringify([owner, pendingTracker.version, period]);
+        const isCurrent = () => requestKey === JSON.stringify([currentSession?.user?.id, pendingTracker.version, getSelectedDashboardMonthLabels()]);
         let retryAfter = 0;
         button.disabled = true;
         container.classList.remove('hidden');
@@ -60,8 +63,10 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             if (!owner || !supabaseStateLoaded || !supabaseReady) throw Error('Carregue os indicadores do Supabase antes de consultar.');
             if (hasUnsavedChanges) throw Error('Salve as alterações antes de consultar os indicadores.');
-            const result = await requestDashboardEdge({ action: 'chat', question });
-            if (owner !== currentSession?.user?.id) return;
+            if (unresolvedCalendar) throw Error('Confirme o ano do calendário legado antes de consultar por competência.');
+            if (!period.length) throw Error('Selecione pelo menos uma competência para consultar.');
+            const result = await requestDashboardEdge({ action: 'chat', question, period });
+            if (!isCurrent()) return;
             body.textContent = result.response;
             if (Array.isArray(result.evidence) && result.evidence.length) {
                 const details = document.createElement('details');
@@ -76,11 +81,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 body.append(details);
             }
-            meta.textContent = result.coverage ? result.coverage.sent + ' de ' + result.coverage.selected + ' indicadores no contexto' : '';
+            meta.textContent = [period.join(', '), result.coverage ? result.coverage.sent + ' de ' + result.coverage.selected + ' indicadores no contexto' : ''].filter(Boolean).join(' · ');
             status.textContent = 'Resposta da Groq';
             dot.className = 'h-2 w-2 rounded-full bg-emerald-400';
         } catch (error) {
-            if (owner !== currentSession?.user?.id) return;
+            if (!isCurrent()) return;
             retryAfter = error.retryAfter || 0;
             status.textContent = 'Consulta indisponível';
             dot.className = 'h-2 w-2 rounded-full bg-rose-400';

@@ -18,7 +18,8 @@ window.ReportExecutive={
         const recent=i=>i?.estatisticas.mensais.at(-1);
         const value=i=>recent(i)?.valor;
         const show=i=>value(i)==null?'Dado ausente':fmt(value(i));
-        const previous=volume?.estatisticas.mensais.at(-2),current=recent(volume),delta=current?.variacaoAnterior,desvio=current?.desvioMeta;
+        const current=recent(volume),delta=current?.variacaoAnterior,desvio=current?.desvioMeta;
+        const previous = current?.competenciaAnterior ? {competencia: current.competenciaAnterior, valor: current.valorAnterior} : volume?.estatisticas.mensais.at(-2);
         const competency=month(r.competencias.at(-1));
         const cards=volume?[
             [show(volume),'Total de acidentes'],

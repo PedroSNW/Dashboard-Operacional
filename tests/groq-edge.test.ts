@@ -7,6 +7,7 @@ const selection = { type: 'comparativo', sector: 'TODOS', ids: database.indicado
 let updatedAt = '2026-11-20T12:00:00Z';
 let email = 'teste@dgranel.com.br';
 let allowRead = true;
+let calendarVersion: number | undefined;
 let groqStatus = 200;
 let completion = 'stop';
 let groqCalls = 0;
@@ -20,7 +21,7 @@ const fetcher: typeof fetch = async (url, init) => {
         assert(headers.get('Authorization') === 'Bearer session' && headers.get('apikey') === 'public', 'Leitura sem JWT ou chave pública');
         if (endpoint.pathname === '/auth/v1/user') return Response.json({ id: 'tester', email, email_confirmed_at: updatedAt });
         assert(endpoint.pathname === '/rest/v1/dashboard_state' && endpoint.searchParams.get('id') === 'eq.1', 'Leitura fora do snapshot');
-        return Response.json(allowRead ? [{ data: database, updated_at: updatedAt }] : []);
+        return Response.json(allowRead ? [{ data: { ...database, calendarVersion }, updated_at: updatedAt }] : []);
     }
     assert(endpoint.href === 'https://api.groq.com/openai/v1/chat/completions' && headers.get('Authorization') === 'Bearer mock-groq', 'Transporte Groq');
     groqCalls++;
@@ -126,6 +127,20 @@ const chat = (await invoke({ action: 'chat', question: 'Acidentes' })).result;
 assert(chat.coverage.sent <= 6 && chat.response.includes('competências') && !captured.response_format, 'Central');
 assert(JSON.parse(captured.messages[1].content).indicators[0].name.startsWith('Acidentes'), 'Recorte da pergunta');
 assert(chat.evidence[0].startsWith('Acidentes') && chat.evidence.length === chat.coverage.sent, 'Evidências oficiais da consulta');
+await invoke({ action: 'chat', question: 'Acidentes', period: ['Jan/2027'] }, 422);
+const originalLabels = database.mesesLabels;
+try {
+    calendarVersion = 2;
+    database.mesesLabels = [...originalLabels.map(label => label + '/2026'), 'Jan/2027'];
+    database.indicadores.forEach(item => item.valores.push(item.indicador.startsWith('Acidentes') ? 21 : null));
+    const scoped = (await invoke({ action: 'chat', question: 'Acidentes', period: ['Jan/2027'] })).result;
+    const sent = JSON.parse(captured.messages[1].content);
+    assert(scoped.period.join() === 'Jan/2027' && sent.period.join() === 'Jan/2027' && JSON.stringify(sent.indicators[0].series) === '[["Jan/2027",21]]', 'Chat enviou competências fora do recorte');
+} finally {
+    database.mesesLabels = originalLabels;
+    database.indicadores.forEach(item => item.valores.pop());
+    calendarVersion = undefined;
+}
 const originalIndicators = structuredClone(database.indicadores);
 try {
     for (const item of database.indicadores) {

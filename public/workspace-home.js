@@ -377,12 +377,13 @@
         const state = document.body.hasAttribute('data-reading') ? 'loading'
             : supabaseReady && supabaseStateLoaded ? 'ready' : 'error';
         const ready = state === 'ready';
-        const nextCatalogKey = JSON.stringify([state, stateRevision, pendingTracker.version, mesesLabels, currentData.length]);
+        const labels = getSelectedDashboardMonthLabels();
+        const nextCatalogKey = JSON.stringify([state, stateRevision, pendingTracker.version, labels, currentData.length]);
         if (catalogKey !== nextCatalogKey || readingState !== state) {
             catalogKey = nextCatalogKey;
             readingState = state;
-            catalog = ready ? data.entries(currentData) : [];
-            points = ready ? data.periods(mesesLabels) : [];
+            catalog = ready ? data.entries(currentData, item => getDashboardChartData(item).values) : [];
+            points = ready ? data.periods(labels, new Date(), activeYear !== null) : [];
             const picker = $('homePeriod');
             picker.replaceChildren(new Option('Mais recente', ''), ...points.map(point => new Option(point.label, point.label)));
             picker.disabled = !points.length;

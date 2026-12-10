@@ -22,7 +22,7 @@ window.ReportContent={
             return [i.indicador+'\n'+(i.setor??'—')+' / '+(i.unidade??'não informada'),
                 result+'\n'+(recent?.competencia??'—')+availability,
                 this.target(i,fmt)+'\n'+direction(i)+'\n'+status+'\nDesvio: '+this.comparison(recent?.desvioMeta,fmt),
-                (previous?.competencia??'Sem mês anterior no recorte')+'\n'+this.comparison(recent?.variacaoAnterior,fmt)+'\n'+trend(recent?.variacaoAnterior?.absoluta),
+                (recent?.competenciaAnterior??previous?.competencia??'Sem base mensal anterior')+'\n'+this.comparison(recent?.variacaoAnterior,fmt)+'\n'+trend(recent?.variacaoAnterior?.absoluta),
                 range?range.de+' a '+range.ate+'\n'+this.comparison(range,fmt)+'\n'+trend(range.absoluta):'Indisp.'];
         });
     },

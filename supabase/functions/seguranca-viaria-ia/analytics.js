@@ -1,6 +1,6 @@
 // Sem acesso ao banco. A natureza financeira vem exclusivamente da política revisada em código.
 import {measurementAssessment,MEASUREMENT_POLICY} from './report-semantics.js';
-export function analyzeIndicator(item, labels, policy=MEASUREMENT_POLICY) {
+export function analyzeIndicator(item, labels, policy=MEASUREMENT_POLICY, readPrevious = null) {
     const numeric = v => typeof v === 'number' && Number.isFinite(v);
     const months = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
     const parse = label => {
@@ -32,9 +32,13 @@ export function analyzeIndicator(item, labels, policy=MEASUREMENT_POLICY) {
     const monthly = points.map((p,i) => {
         const previous = points[i-1];
         const adjacent = previous && (dated ? p.year*12+p.month - (previous.year*12+previous.month) === 1 : p.month-previous.month === 1);
+        const base = readPrevious && dated ? readPrevious(p.year * 12 + p.month - 1)
+            : adjacent && previous.valor !== null ? { label: previous.competencia, value: previous.valor } : null;
+        const variation = comparable && base && p.valor !== null ? change(base.value, p.valor) : null;
         return {competencia:p.competencia, valor:p.valor,
             estado:p.valor === null ? 'ausente' : p.valor === 0 ? 'zero_registrado' : 'valor_registrado',
-            variacaoAnterior: comparable && adjacent && previous.valor !== null && p.valor !== null ? change(previous.valor,p.valor) : null,
+            variacaoAnterior: variation,
+            ...(variation ? { competenciaAnterior: base.label, valorAnterior: base.value } : {}),
             desvioMediaPercentual: p.valor === null || mean === null || mean === 0 ? null : finite((p.valor-mean)/Math.abs(mean)*100),
             desvioMeta: p.valor === null || target === null ? null : change(target,p.valor)};
     });

@@ -4,7 +4,7 @@ import { buildReport } from './reports.js';
 import { generateOnePage, ONEPAGE_INDICATOR_LIMIT } from './onepage-ai.ts';
 
 const actions = {
-    chat: ['action', 'question'],
+    chat: ['action', 'question', 'period'],
     preview: ['action', 'selection', 'managementContext'],
     generate: ['action', 'selection', 'managementContext', 'expectedUpdatedAt', 'expectedReportBasis'],
     review: ['action', 'selection', 'managementContext', 'expectedUpdatedAt', 'expectedReportBasis', 'document', 'reviewAcknowledged'],
@@ -75,7 +75,10 @@ export function createHandler(env = Deno.env.get, fetcher: typeof fetch = fetch)
             if (body.action === 'chat') {
                 const question = typeof body.question === 'string' ? body.question.trim() : '';
                 if (!question || new TextEncoder().encode(question).length > 1200) throw invalid;
-                return json({ success: true, ...await answerQuestion(remote.data, question, complete) });
+                const period = body.period;
+                if (period !== undefined && (!Array.isArray(period) || !period.length || period.length > 12 ||
+                    period.some(label => typeof label !== 'string' || !/^(Jan|Fev|Mar|Abr|Mai|Jun|Jul|Ago|Set|Out|Nov|Dez)\/\d{4}$/.test(label)))) throw invalid;
+                return json({ success: true, ...await answerQuestion(remote.data, question, complete, period) });
             }
 
             const stale = body.action === 'onepage'
