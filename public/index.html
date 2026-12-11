@@ -37,7 +37,7 @@
     <link rel="stylesheet" href="dashboard-layout.css?v=3">
     <link rel="stylesheet" href="onepage.css?v=export-fix-20261208">
     <link rel="stylesheet" href="workspace-experience.css?v=graficos">
-    <link rel="stylesheet" href="workspace-home.css?v=1">
+    <link rel="stylesheet" href="workspace-home.css?v=panorama-1">
 </head>
 <body class="min-h-screen pb-12 flex flex-col bg-radial-glow antialiased selection:bg-amber-500 selection:text-slate-950">
     <script>document.body.classList.toggle('light-theme',document.documentElement.dataset.theme==='light');</script>
@@ -149,125 +149,143 @@
             <div class="workspace-loading-panel" aria-hidden="true"><span></span><span></span><span></span></div>
         </section>
         <div id="view-home" class="page-view">
-            <section class="home-banner" aria-labelledby="homeGreeting">
+            <section class="home-banner" aria-labelledby="homeHeading">
                 <div class="fleet-scene home-fleet" aria-hidden="true">
                     <img src="maxresdefault.jpg" alt="" width="1024" height="576" fetchpriority="high" decoding="async">
                     <img class="fleet-scene-day" src="comboio-dia.webp" alt="" width="1280" height="720" decoding="async">
                 </div>
                 <div class="home-banner-copy">
-                    <p class="home-eyebrow"><i data-lucide="shield-check" aria-hidden="true"></i> Central de Segurança Viária</p>
-                    <h2 id="homeGreeting">Bem-vindo à D’Granel.</h2>
-                    <p class="home-banner-description">Monitore resultados, acompanhe tendências e priorize riscos da operação.</p>
-                    <div class="home-actions">
-                        <button type="button" class="home-primary" data-home-tab="datagrid">Explorar indicadores <i data-lucide="arrow-right" aria-hidden="true"></i></button>
-                        <button type="button" class="home-secondary" data-home-tab="reports">Gerar relatório</button>
-                    </div>
+                    <p class="home-eyebrow"><i data-lucide="shield-check" aria-hidden="true"></i> Segurança viária</p>
+                    <h2 id="homeHeading">Panorama operacional</h2>
+                    <label class="home-period">
+                        <i data-lucide="calendar-days" aria-hidden="true"></i><span>Competência</span>
+                        <select id="homePeriod" disabled><option>Indisponível</option></select>
+                    </label>
                 </div>
             </section>
 
-            <section class="home-metrics" aria-label="Panorama operacional">
-                <button class="home-metric home-panel" type="button" data-home-tab="datagrid">
-                    <span class="home-metric-icon"><i data-lucide="database" aria-hidden="true"></i></span>
-                    <span class="home-metric-label">Indicadores cadastrados</span>
-                    <strong id="homeTotal">—</strong><small id="homeTotalContext">Base de indicadores</small>
+            <section class="home-metrics" aria-label="Resumo da competência">
+                <button class="home-metric home-panel" type="button" data-home-status="all" data-tone="primary" disabled>
+                    <span class="home-metric-head"><span class="home-metric-icon"><i data-lucide="layers" aria-hidden="true"></i></span>Indicadores cadastrados</span>
+                    <strong id="homeTotal">—</strong><small id="homeTotalContext">Aguardando leitura</small>
+                    <span class="home-meter" aria-hidden="true"><span id="homeTotalMeter"></span></span>
                 </button>
-                <article class="home-metric home-panel" data-tone="good">
-                    <span class="home-metric-icon"><i data-lucide="circle-check" aria-hidden="true"></i></span>
-                    <span class="home-metric-label">Dentro da meta</span>
+                <button class="home-metric home-panel" type="button" data-home-status="within" data-tone="good" disabled>
+                    <span class="home-metric-head"><span class="home-metric-icon"><i data-lucide="circle-check" aria-hidden="true"></i></span>Dentro da meta</span>
                     <strong id="homeOnTarget">—</strong><small id="homeOnContext">Aguardando competência</small>
-                </article>
-                <button class="home-metric home-panel" type="button" id="homeOutsideButton" data-tone="attention" aria-haspopup="dialog" disabled>
-                    <span class="home-metric-icon"><i data-lucide="triangle-alert" aria-hidden="true"></i></span>
-                    <span class="home-metric-label">Fora da meta</span>
-                    <strong id="homeOutside">—</strong><small id="homeOutsideContext">Aguardando competência</small>
+                    <span class="home-meter" aria-hidden="true"><span id="homeOnMeter"></span></span>
                 </button>
-                <button class="home-metric home-panel" type="button" data-home-alerts id="homeAlertsButton">
-                    <span class="home-metric-icon"><i data-lucide="bell" aria-hidden="true"></i></span>
-                    <span class="home-metric-label">Alertas ativos</span>
-                    <strong id="homeAlertCount">—</strong><small id="homeAlertContext">Notificações operacionais</small>
+                <button class="home-metric home-panel" type="button" data-home-status="outside" data-tone="attention" disabled>
+                    <span class="home-metric-head"><span class="home-metric-icon"><i data-lucide="triangle-alert" aria-hidden="true"></i></span>Fora da meta</span>
+                    <strong id="homeOutside">—</strong><small id="homeOutsideContext">Aguardando competência</small>
+                    <span class="home-meter" aria-hidden="true"><span id="homeOutsideMeter"></span></span>
+                </button>
+                <button class="home-metric home-panel" type="button" data-home-status="missing" data-tone="secondary" disabled>
+                    <span class="home-metric-head"><span class="home-metric-icon"><i data-lucide="clipboard-list" aria-hidden="true"></i></span>Sem registro</span>
+                    <strong id="homeMissing">—</strong><small id="homeMissingContext">Aguardando competência</small>
+                    <span class="home-meter" aria-hidden="true"><span id="homeMissingMeter"></span></span>
                 </button>
             </section>
 
             <div class="home-bento">
                 <section class="home-panel home-feature" id="homeCarousel" aria-labelledby="homeFeatureTitle" aria-roledescription="carrossel">
                     <header class="home-section-head">
-                        <div><h2 id="homeFeatureTitle">Indicadores em destaque</h2><p>Evolução dos principais indicadores de segurança viária.</p></div>
-                        <button type="button" id="homeSettingsButton" class="home-icon-button" aria-label="Configurar destaques" aria-haspopup="dialog" title="Configurar destaques" disabled><i data-lucide="settings-2" aria-hidden="true"></i></button>
+                        <div><h2 id="homeFeatureTitle" tabindex="-1">Painéis em rotação</h2><p id="homeDeckSummary">Gráficos, KPIs e indicadores da operação</p></div>
+                        <div class="home-carousel-buttons" id="homeControls" hidden>
+                            <span id="homePosition" class="home-position"></span>
+                            <button type="button" id="homePrevious" class="home-icon-button" aria-label="Item anterior" title="Item anterior"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+                            <button type="button" id="homePlayback" class="home-icon-button" aria-label="Pausar reprodução automática"><i data-lucide="pause" aria-hidden="true"></i><i data-lucide="play" aria-hidden="true"></i></button>
+                            <button type="button" id="homeNext" class="home-icon-button" aria-label="Próximo item" title="Próximo item"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+                        </div>
                     </header>
-                    <div id="homeSlide" class="home-slide" hidden>
+                    <div class="home-progress-track" aria-hidden="true"><span class="home-progress" id="homeProgress"></span></div>
+                    <div id="homeSlide" class="home-slide" role="group" aria-roledescription="slide" hidden>
                         <div class="home-slide-heading">
                             <div><p id="homeSector" class="home-slide-sector"></p><h3 id="homeIndicatorName"></h3></div>
-                            <span id="homeTargetStatus" class="home-status"></span>
+                            <span id="homeTargetStatus" class="home-status" hidden></span>
                         </div>
-                        <div class="home-reading">
-                            <strong id="homeValue"></strong>
-                            <span id="homeVariation"></span>
+                        <div class="home-reading" id="homeReading" hidden>
+                            <strong id="homeValue"></strong><span id="homeVariation"></span>
                         </div>
-                        <p class="home-slide-meta" id="homeSlideMeta"></p>
+                        <p class="home-slide-meta" id="homeSlideMeta" hidden></p>
                         <div class="home-chart" id="homeChartArea">
                             <canvas id="homeCanvas" role="img" hidden></canvas>
                             <p id="homeChartMessage" class="home-chart-message" hidden></p>
                         </div>
-                        <p class="home-chart-legend" id="homeLegend" hidden><span>Resultado</span><span class="home-legend-target">Meta atual</span></p>
+                        <footer class="home-chart-footer">
+                            <div id="homeChartValues"></div>
+                            <button type="button" class="home-text-button" id="homeOpenIndicator" hidden>Ver indicador <i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+                        </footer>
                     </div>
                     <div id="homeFeatureEmpty" class="home-feature-empty" role="status">
-                        <strong id="homeEmptyTitle">Preparando os destaques</strong>
-                        <p id="homeEmptyText">Os gráficos serão exibidos após a leitura dos dados.</p>
-                        <button type="button" class="home-text-button" data-home-tab="datagrid">Abrir indicadores <i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+                        <strong id="homeEmptyTitle">Carregando a operação</strong>
+                        <p id="homeEmptyText">Aguardando leitura da base.</p>
                     </div>
-                    <footer class="home-carousel-controls" id="homeControls" hidden>
-                        <div class="home-pagination" id="homeDots" aria-label="Slides"></div>
-                        <span id="homePosition" class="home-position"></span>
-                        <div class="home-carousel-buttons">
-                            <button type="button" id="homePrevious" class="home-icon-button" aria-label="Indicador anterior" title="Indicador anterior"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
-                            <button type="button" id="homePlayback" class="home-icon-button" aria-label="Pausar reprodução automática" title="Pausar reprodução automática"><i data-lucide="pause" aria-hidden="true"></i><i data-lucide="play" aria-hidden="true"></i></button>
-                            <button type="button" id="homeNext" class="home-icon-button" aria-label="Próximo indicador" title="Próximo indicador"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
-                        </div>
-                        <button type="button" class="home-text-button home-detail" id="homeOpenIndicator">Ver indicador <i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
-                    </footer>
                     <span id="homeAnnouncement" class="home-visually-hidden" role="status"></span>
                 </section>
 
-                <div class="home-tools">
-                    <section class="home-panel home-shortcuts" aria-labelledby="homeQuickTitle">
-                        <header class="home-section-head"><h2 id="homeQuickTitle">Acesso rápido</h2></header>
-                        <div class="home-tool-grid">
-                            <button type="button" data-home-tab="dashboard"><i data-lucide="panels-top-left" aria-hidden="true"></i><span><strong>Painéis</strong><small>Gráficos e recortes</small></span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
-                            <button type="button" data-home-tab="reports"><i data-lucide="file-text" aria-hidden="true"></i><span><strong>Relatórios</strong><small>Análises executivas</small></span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
-                            <button type="button" data-home-tab="onepage"><i data-lucide="presentation" aria-hidden="true"></i><span><strong>OnePage</strong><small>Materiais para reuniões</small></span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
-                            <button type="button" data-home-tab="governance"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span><strong>Governança</strong><small>Metas e qualidade</small></span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+                <div class="home-side">
+                    <section class="home-panel home-distribution" aria-labelledby="homeDistributionTitle">
+                        <header class="home-section-head">
+                            <div><h2 id="homeDistributionTitle">Situação das metas</h2><p id="homeDistributionPeriod">Aguardando competência</p></div>
+                            <label class="home-select"><span class="home-visually-hidden">Formato da distribuição de metas</span>
+                                <select id="homeDistributionMode"><option value="gauge">Medidor</option><option value="doughnut">Rosca</option><option value="pie">Pizza</option></select>
+                            </label>
+                        </header>
+                        <div class="home-distribution-visual" id="homeDistributionVisual" data-mode="gauge" hidden>
+                            <div class="home-distribution-plot"><canvas id="homeDistributionChart" role="img"></canvas></div>
+                            <div class="home-distribution-value" id="homeDistributionValue"><strong id="homeRate">—</strong><small>dos avaliáveis na meta</small></div>
+                        </div>
+                        <p class="home-chart-message home-distribution-empty" id="homeDistributionEmpty">Aguardando leitura da base.</p>
+                        <div id="homeDistributionLegend" class="home-distribution-legend" hidden>
+                            <button type="button" data-home-status="within" data-tone="good"><i aria-hidden="true"></i><span>Dentro da meta</span><strong id="homeWithinLegend"></strong></button>
+                            <button type="button" data-home-status="outside" data-tone="attention"><i aria-hidden="true"></i><span>Fora da meta</span><strong id="homeOutsideLegend"></strong></button>
+                            <button type="button" data-home-status="ineligible" data-tone="secondary"><i aria-hidden="true"></i><span>Sem avaliação de meta</span><strong id="homeIneligibleLegend"></strong></button>
+                            <button type="button" data-home-status="missing" data-tone="neutral"><i aria-hidden="true"></i><span>Sem registro</span><strong id="homeMissingLegend"></strong></button>
                         </div>
                     </section>
-                    <section class="home-panel home-intelligence" aria-labelledby="homeIntelTitle">
-                        <header class="home-section-head"><h2 id="homeIntelTitle">Inteligência operacional</h2><button type="button" class="home-text-button" data-home-alerts aria-label="Abrir central de notificações">Notificações <i data-lucide="arrow-up-right" aria-hidden="true"></i></button></header>
-                        <div id="homeAlertList" class="home-alert-list"></div>
+
+                    <section class="home-panel home-sectors" aria-labelledby="homeSectorsTitle">
+                        <header class="home-section-head">
+                            <div><h2 id="homeSectorsTitle">Registros por setor</h2><p>Indicadores preenchidos na competência</p></div>
+                        </header>
+                        <div class="home-sector-list" id="homeSectorList"></div>
                     </section>
                 </div>
             </div>
+
+            <section class="home-panel home-catalog" id="homeCatalog" aria-labelledby="homeCatalogTitle">
+                <header class="home-section-head">
+                    <div><h2 id="homeCatalogTitle" tabindex="-1">Explorar gráficos e indicadores</h2><p id="homeCatalogCount" role="status"></p></div>
+                    <label class="home-search">
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <input id="homeSearch" type="search" placeholder="Buscar por nome, painel ou setor" aria-label="Buscar por nome, painel ou setor">
+                    </label>
+                </header>
+                <div class="home-filters">
+                    <div class="home-filter-tabs" role="group" aria-label="Tipo de item">
+                        <button type="button" data-home-kind="all" aria-pressed="true">Todos</button>
+                        <button type="button" data-home-kind="chart" aria-pressed="false">Gráficos</button>
+                        <button type="button" data-home-kind="kpi" aria-pressed="false">KPIs dos painéis</button>
+                        <button type="button" data-home-kind="indicator" aria-pressed="false">Indicadores</button>
+                    </div>
+                    <div class="home-filter-selects">
+                        <label class="home-select"><span class="home-visually-hidden">Filtrar por setor</span><select id="homeSectorFilter"><option value="">Todos os setores</option></select></label>
+                        <label class="home-select"><span class="home-visually-hidden">Filtrar por situação do indicador</span><select id="homeStatusFilter">
+                            <option value="all">Todas as situações</option><option value="within">Dentro da meta</option><option value="outside">Fora da meta</option>
+                            <option value="ineligible">Sem avaliação de meta</option><option value="missing">Sem registro</option>
+                        </select></label>
+                    </div>
+                </div>
+                <div class="home-catalog-grid" id="homeCatalogGrid"></div>
+                <button type="button" class="home-text-button home-more" id="homeCatalogMore" hidden>Mostrar mais <i data-lucide="chevron-down" aria-hidden="true"></i></button>
+            </section>
+
             <footer class="home-footer">
                 <span class="home-footer-brand">D’Granel Transportes</span>
                 <span id="homeMonthlyUpdate" hidden></span>
-                <label class="home-period"><i data-lucide="calendar-days" aria-hidden="true"></i><span>Competência</span><select id="homePeriod" disabled><option>Indisponível</option></select></label>
                 <button type="button" id="homeSync" class="home-text-button" aria-haspopup="dialog"><i data-lucide="database" aria-hidden="true"></i><span id="homeSyncLabel">Aguardando leitura</span></button>
             </footer>
-
-            <dialog id="homeSettings" class="home-dialog" aria-labelledby="homeSettingsTitle">
-                <form id="homePreferences">
-                    <header><h2 id="homeSettingsTitle">Configurar destaques</h2><button type="button" class="home-icon-button" data-home-close aria-label="Fechar configuração"><i data-lucide="x" aria-hidden="true"></i></button></header>
-                    <div class="home-preference-fields">
-                        <label><input id="homeAutoplayPreference" type="checkbox"> Reprodução automática</label>
-                        <label>Intervalo <select id="homeInterval"><option value="5">5 segundos</option><option value="8">8 segundos</option><option value="12">12 segundos</option><option value="15">15 segundos</option></select></label>
-                    </div>
-                    <fieldset><legend>Indicadores em destaque</legend><p>Selecione de 1 a 8 indicadores.</p><div id="homeIndicatorChoices" class="home-dialog-list"></div></fieldset>
-                    <p id="homePreferenceMessage" role="status"></p>
-                    <footer><button class="home-text-button" type="button" id="homeRestore">Restaurar padrão</button><button class="home-primary" type="submit">Salvar preferências</button></footer>
-                </form>
-            </dialog>
-            <dialog id="homeOutsideDialog" class="home-dialog" aria-labelledby="homeOutsideTitle">
-                <header><h2 id="homeOutsideTitle">Indicadores fora da meta</h2><button type="button" class="home-icon-button" data-home-close aria-label="Fechar lista"><i data-lucide="x" aria-hidden="true"></i></button></header>
-                <p id="homeOutsidePeriod"></p>
-                <div id="homeOutsideList" class="home-dialog-list"></div>
-            </dialog>
         </div>
 
         <section id="dashboardWorkspaceSection" class="hidden flex flex-col gap-3">
@@ -990,7 +1008,7 @@
         <script src="competencies.js?v=1"></script>
         <script src="pending-state.js?v=periodo"></script>
         <script src="dashboard-charts.js?v=periodo"></script>
-        <script src="main.js?v=periodo"></script>
+        <script src="main.js?v=panorama-1"></script>
         <script src="dashboard-layout.js?v=graficos"></script>
         <script src="ai.js?v=periodo"></script>
         <script src="pdf-progress.js?v=3"></script>
@@ -1008,8 +1026,8 @@
         <script src="onepage-pptx.js?v=export-fix-20261208"></script>
         <script src="onepage.js?v=periodo"></script>
         <script src="workspace-experience.js?v=home-1"></script>
-    <script src="workspace-home-data.js?v=periodo"></script>
-    <script src="workspace-home.js?v=periodo"></script>
+    <script src="workspace-home-data.js?v=panorama-1"></script>
+    <script src="workspace-home.js?v=panorama-1"></script>
 </body>
 </html>
 

@@ -1257,9 +1257,9 @@ function useStableReferences(config, fields) {
 
 const chartIndicatorFields = ['ind1', 'ind2', 'ind3', 'ind4'];
 
-function buildDashboardChart(config) {
+function buildDashboardChart(config, labels = getSelectedDashboardMonthLabels()) {
     const indicators = [...new Set(chartIndicatorFields.map(field => indicatorIndex(config, field)))].map(index => currentData[index]).filter(Boolean);
-    return DashboardCharts.build(config,indicators,getSelectedDashboardMonthLabels(),getDashboardChartData,
+    return DashboardCharts.build(config,indicators,labels,item => getDashboardChartData(item, labels),
         document.documentElement.dataset.theme==='dark');
 }
 
@@ -1860,8 +1860,7 @@ function getSelectedDashboardMonthLabels() {
     return selectedDashboardMonths === null ? labels : labels.filter(label => selectedDashboardMonths.includes(label));
 }
 
-function getDashboardChartData(item) {
-    const labels = getSelectedDashboardMonthLabels();
+function getDashboardChartData(item, labels = getSelectedDashboardMonthLabels()) {
     return { labels, values: labels.map(label => activeYear === null ? getValueForCompetency(item, label) : getCivilMonthValue(item, label)) };
 }
 

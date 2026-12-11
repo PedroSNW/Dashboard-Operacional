@@ -1,17 +1,5 @@
 (() => {
-    // O cadastro legado pode não ter ID. Use a mesma identidade setor + indicador da importação.
-    const featured = [
-        ['Controle de Sinistro', 'Total de acidentes - Mensal'],
-        ['Controlde de Sinistro', 'Acidentes com culpa - Mensal'],
-        ['Controle de Sinistro', 'ACIDENTE POR (MILHAO) DE KM RODADO - Mensal'],
-        ['Controle de Velocidade', 'Numero de motoristas com ocorrencias acima da velocidade permitida - Mensal'],
-        ['Controle de Penalidade', 'Multas Mapeadas Mês - Mensal'],
-        ['Controle de Penalidade/Autuações', 'Redução quantidade de multas por frota - Mensal'],
-        ['Controle de SCORE do motorista', 'SCORE - Mensal'],
-        ['Controle de de Autuações', 'Autuações tratadas'],
-    ].map(([sector, name]) => getIndicatorIdentity(sector, name));
     const calendar = new Intl.DateTimeFormat('en', {timeZone:'America/Sao_Paulo', year:'numeric', month:'numeric'});
-    const dateTime = new Intl.DateTimeFormat('pt-BR', {timeZone:'America/Sao_Paulo', hour:'numeric', hourCycle:'h23'});
     const numeric = value => (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) &&
         Number.isFinite(Number(value)) ? Number(value) : null;
 
@@ -28,18 +16,47 @@
     function entries(items, read = item => getMonthlyData(item).values) {
         const occurrences = new Map();
         return items.map((item, index) => {
-            const identity = getIndicatorIdentity(item.setor, item.indicador);
-            const base = item.id != null && item.id !== '' ? 'id:' + item.id : 'legacy:' + identity;
+            const base = item.id != null && item.id !== '' ? 'id:' + item.id
+                : 'legacy:' + getIndicatorIdentity(item.setor, item.indicador);
             const ordinal = occurrences.get(base) ?? 0;
             occurrences.set(base, ordinal + 1);
-            return {item, index, identity, key: JSON.stringify([base, ordinal]), values:read(item)};
+            return {item, index, key:JSON.stringify([base, ordinal]), values:read(item)};
         });
     }
 
-    function defaultSlides(catalog, points) {
-        const available = item => points.some(point => numeric(item.values[point.index]) !== null);
-        const ranked = featured.map(identity => catalog.find(item => item.identity === identity && available(item))).filter(Boolean);
-        return [...new Set([...ranked, ...catalog.filter(available)])].slice(0, featured.length);
+    function rotation(catalog, dashboards, customCharts, kpis, defaultConfig, indexOf) {
+        const items = new Map();
+        const chartById = new Map(customCharts.map(chart => [chart.id, chart]));
+        const kpiById = new Map(kpis.map(kpi => [kpi.id, kpi]));
+        const register = (type, ref, panel) => {
+            const key = JSON.stringify([type, ref]);
+            let entry = items.get(key);
+            if (!entry) {
+                const config = type === 'default-chart' ? defaultConfig(ref)
+                    : type === 'custom-chart' ? chartById.get(ref) : kpiById.get(ref);
+                if (!config || config.deleted) return;
+                const kind = type === 'kpi' ? 'kpi' : 'chart';
+                const indicator = kind === 'kpi' ? catalog[indexOf(config, 'indicator')] : null;
+                entry = {key, kind, config, indicator, panels:new Set(), title:config.title || (kind === 'kpi' ? 'KPI' : 'Gráfico')};
+                items.set(key, entry);
+            }
+            if (panel) entry.panels.add(panel);
+        };
+        for (const {name, widgets} of dashboards) {
+            for (const {type, ref} of widgets) {
+                if (['default-chart','custom-chart','kpi'].includes(type)) register(type, ref, name);
+            }
+        }
+        for (const chart of customCharts) register('custom-chart', chart.id);
+        for (const kpi of kpis) register('kpi', kpi.id);
+        const saved = [...items.values()];
+        return [
+            ...saved.filter(entry => entry.kind === 'chart'),
+            ...saved.filter(entry => entry.kind === 'kpi'),
+            ...catalog.map(indicator => ({
+                key:indicator.key, kind:'indicator', indicator, panels:new Set(), title:indicator.item.indicador,
+            })),
+        ];
     }
 
     function evaluation(item, value) {
@@ -52,7 +69,7 @@
     }
 
     function series(entry, points, position) {
-        const history = points.slice(Math.max(0, position - 5), position + 1)
+        const history = points.slice(Math.max(0, position - 11), position + 1)
             .map(point => ({...point, value: numeric(entry.values[point.index])}));
         const current = history.at(-1);
         const prior = history.at(-2);
@@ -62,13 +79,27 @@
         return {history, current, previous, delta, ...evaluation(entry.item, current?.value ?? null)};
     }
 
-    function greeting(user, now = new Date()) {
-        const hour = Number(dateTime.formatToParts(now).find(part => part.type === 'hour').value);
-        const hello = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
-        const name = [user?.user_metadata?.full_name, user?.user_metadata?.name]
-            .find(value => typeof value === 'string' && value.trim())?.trim().split(/\s+/)[0];
-        return name ? hello + ', ' + name + '.' : hello + '.';
+    function summarize(catalog, point) {
+        const counts = {within:0, outside:0, ineligible:0, missing:0};
+        const sectors = new Map();
+        const readings = new Map();
+        for (const entry of catalog) {
+            const value = numeric(entry.values[point?.index]);
+            const {result} = evaluation(entry.item, value);
+            const status = value === null ? 'missing' : result === 'OK' ? 'within'
+                : result === 'ACOMPANHAR' ? 'outside' : 'ineligible';
+            readings.set(entry.key, {value, status});
+            counts[status]++;
+
+            const sector = entry.item.setor || 'Sem setor';
+            const group = sectors.get(sector) ?? {name:sector, total:0, recorded:0};
+            group.total++;
+            if (value !== null) group.recorded++;
+            sectors.set(sector, group);
+        }
+        return {counts, readings, sectors:[...sectors.values()].sort((a,b) =>
+            b.recorded - a.recorded || b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'))};
     }
 
-    window.WorkspaceHomeData = {numeric, periods, entries, defaultSlides, evaluation, series, greeting};
+    window.WorkspaceHomeData = {numeric, periods, entries, rotation, evaluation, series, summarize};
 })();

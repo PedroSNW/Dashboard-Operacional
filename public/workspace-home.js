@@ -5,42 +5,39 @@
     const clock = new Intl.DateTimeFormat('pt-BR', {
         dateStyle:'short', timeStyle:'short', timeZone:'America/Sao_Paulo',
     });
-    const severity = {CRITICO:'Crítico', ATENCAO:'Atenção', INFORMATIVO:'Informativo'};
-    const category = {target:'Meta', variation:'Variação', trend:'Tendência', anomaly:'Variação atípica', freshness:'Atualização'};
-    const rank = {CRITICO:0, ATENCAO:1, INFORMATIVO:2};
-    const standard = () => ({keys:[], seconds:8, auto:null});
-    const format = (value, unit) => value === null ? 'Sem dado'
-        : fmtVal(value, unit) + (unit && !['R$', '%'].includes(unit) ? ' ' + unit : '');
-    let root, carousel, active, userId, readingState, preferences = standard();
-    let catalog = [], points = [], slides = [], outside = [], alerts = null;
-    let periodLabel = null, position = -1, slideIndex = 0;
-    let chart, chartKey, catalogKey, alertKey, summaryKey, dotsKey;
-    let timer, startedAt, remaining, progress, pausedForDialog = false, touchStart, slideMotion;
-    const counting = new Map();
+    const integer = new Intl.NumberFormat('pt-BR');
+    const percent = new Intl.NumberFormat('pt-BR', {style:'percent', maximumFractionDigits:1});
+    const statusLabels = {within:'Dentro da meta', outside:'Fora da meta', ineligible:'Sem avaliação de meta', missing:'Sem registro'};
+    const statusTones = {within:'good', outside:'attention', ineligible:'secondary', missing:'neutral'};
+    const kindLabels = {indicator:'Indicador', chart:'Gráfico', kpi:'KPI do painel'};
+    const chartLabels = {line:'Linha', area:'Área', bar:'Colunas', horizontalBar:'Barras', rank:'Ranking', table:'Tabela',
+        doughnut:'Rosca', radar:'Radar', polarArea:'Tabela de valores'};
+    const standardCharts = ['chart1','chart2','chart3','chart4'];
+    const interval = 8000;
+    const pageSize = 9;
+    const element = (tag, className, content) => {
+        const node = document.createElement(tag);
+        node.className = className;
+        if (content != null) node.textContent = content;
+        return node;
+    };
+    const searchText = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').trim();
+    const cssColor = name => getComputedStyle(root).getPropertyValue('--home-' + name).trim();
+    const format = (value, unit) => DashboardCharts.format(value, unit);
+    const sectorOf = item => item?.setor || 'Sem setor';
+    const sourceOf = entry => [...entry.panels].join(' · ') || (entry.kind === 'indicator' ? sectorOf(entry.indicator.item) : 'Sem painel vinculado');
+    const unitOf = entry => entry.config?.unit || (entry.indicator ? DashboardCharts.unit(entry.indicator.item) : '');
 
-    function preferenceKey() { return 'dgranel.home.' + userId; }
+    let root, carousel, controls, active, userId, autoplayPreference, inView = false;
+    let readingState, catalogKey, syncKey, catalog = [], deck = [], points = [], position = -1, latestPosition = -1, slideIndex = 0;
+    let overview = data.summarize([], null);
+    let slideKey, chart, distributionChart, distributionMode = 'gauge', slideMotion;
+    let kind = 'all', showCount = pageSize;
+    let timer, progress, startedAt, remaining = interval, gesture;
 
-    function readPreferences() {
-        try {
-            const saved = JSON.parse(localStorage.getItem(preferenceKey()));
-            if (saved) return {
-                keys:Array.isArray(saved.keys) ? saved.keys.filter(key => typeof key === 'string').slice(0, 8) : [],
-                seconds:[5,8,12,15].includes(saved.seconds) ? saved.seconds : 8,
-                auto:typeof saved.auto === 'boolean' ? saved.auto : null,
-            };
-        } catch {}
-        return standard();
-    }
+    function playing() { return autoplayPreference ?? !reduced.matches; }
 
-    function allowsPlayback() { return preferences.auto ?? !reduced.matches; }
-
-    function savePreferences() {
-        try {
-            if (userId) localStorage.setItem(preferenceKey(), JSON.stringify(preferences));
-        } catch {}
-    }
-
-    function cancelClock() {
+    function pauseClock() {
         if (timer != null) {
             clearTimeout(timer);
             remaining = Math.max(0, remaining - (performance.now() - startedAt));
@@ -50,23 +47,26 @@
     }
 
     function resetClock() {
-        cancelClock();
-        remaining = preferences.seconds * 1000;
+        pauseClock();
         progress?.cancel();
         progress = null;
+        remaining = interval;
     }
 
     function schedule() {
-        if (!active || document.hidden || slides.length < 2 || !allowsPlayback() || pausedForDialog || touchStart ||
-            ! $('modalDetail').classList.contains('hidden') ||
-            (matchMedia('(hover: hover)').matches && carousel.matches(':hover')) || carousel.contains(document.activeElement)) {
-            cancelClock();
+        const focus = document.activeElement;
+        const blocked = !active || !inView || document.hidden || !playing() || deck.length < 2 || gesture ||
+            document.querySelector('dialog[open]') || !$('modalDetail').classList.contains('hidden') ||
+            carousel.contains(focus) && focus !== $('homePlayback') ||
+            matchMedia('(hover: hover)').matches && $('homeSlide').matches(':hover');
+        if (blocked) {
+            pauseClock();
             return;
         }
         if (timer != null) return;
         if (!reduced.matches) {
-            if (!progress) progress = $('homeControls').querySelector('.home-progress').animate(
-                [{transform:'scaleX(0)'}, {transform:'scaleX(1)'}], {duration:preferences.seconds * 1000, fill:'both'},
+            progress ??= $('homeProgress').animate(
+                [{transform:'scaleX(0)'},{transform:'scaleX(1)'}], {duration:interval, fill:'both'},
             );
             progress.play();
         }
@@ -77,341 +77,347 @@
         }, remaining);
     }
 
-    function setCount(id, value) {
-        const visual = $(id), accessible = visual.nextElementSibling;
-        const previous = Number(visual.dataset.value);
-        if (visual.dataset.value === String(value)) return;
-        if (counting.has(id)) cancelAnimationFrame(counting.get(id));
-        visual.dataset.value = String(value);
-        accessible.textContent = value === null ? 'Indisponível' : value.toLocaleString('pt-BR');
-        if (value === null || reduced.matches || document.hidden || previous === value) {
-            visual.textContent = value === null ? '—' : accessible.textContent;
-            return;
-        }
-        const from = Number.isFinite(previous) ? Number(visual.textContent.replace(/\./g, '')) || 0 : 0;
-        const start = performance.now();
-        function frame(now) {
-            const progress = Math.min(1, (now - start) / 560);
-            visual.textContent = Math.round(from + (value - from) * (1 - (1 - progress) ** 3)).toLocaleString('pt-BR');
-            if (progress < 1) counting.set(id, requestAnimationFrame(frame));
-            else counting.delete(id);
-        }
-        counting.set(id, requestAnimationFrame(frame));
-    }
-
-    function finishCounts() {
-        for (const [id, request] of counting) {
-            cancelAnimationFrame(request);
-            $(id).textContent = Number($(id).dataset.value).toLocaleString('pt-BR');
-        }
-        counting.clear();
-    }
-
-    function destroyChart() {
-        chart?.destroy();
-        chart = null;
-        chartKey = null;
-    }
-
-    function draw(entry, model, animate) {
-        const {history, target, current} = model;
-        const canvas = $('homeCanvas'), message = $('homeChartMessage'), legend = $('homeLegend');
-        const unit = resolveChartUnit({unit:entry.item.und});
-        const hasHistory = history.some(point => point.value !== null);
-        canvas.hidden = !hasHistory || typeof window.Chart !== 'function';
-        legend.hidden = canvas.hidden;
-        legend.classList.toggle('with-target', target !== null);
-        message.hidden = !canvas.hidden;
-        message.textContent = hasHistory ? 'Gráfico indisponível no momento.' : 'Nenhum registro no histórico desta competência.';
-        if (canvas.hidden || document.hidden) {
-            destroyChart();
-            return;
-        }
-        canvas.setAttribute('aria-label', entry.item.indicador + '. Histórico: ' +
-            history.map(point => point.label + ' ' + format(point.value, unit)).join(', ') +
-            (target === null ? '' : '. Meta atual ' + format(target, unit)));
-        const nextKey = JSON.stringify([currentTheme, entry.key, unit, history, target]);
-        if (chartKey === nextKey) return;
-        const css = getComputedStyle(root);
-        const color = token => css.getPropertyValue('--home-' + token).trim();
-        const series = color('chart-line'), selected = color('chart-selected'), targetInk = color('chart-target');
-        const bars = unit === 'Qtd';
-        const datasets = [{
-            label:'Resultado', data:history.map(point => point.value), fill:!bars,
-            backgroundColor:bars ? history.map(point => point === current ? selected : color('chart-bar')) : color('chart-area'),
-            borderColor:series, borderWidth:bars ? 0 : 2, borderRadius:bars ? 4 : 0, maxBarThickness:54,
-            pointRadius:history.map(point => point === current ? 4 : 2.5), pointHoverRadius:5,
-            pointBackgroundColor:history.map(point => point === current ? selected : series),
-        }];
-        if (target !== null) datasets.push({
-            type:'line', label:'Meta atual', data:history.map(() => target), pointRadius:0,
-            borderColor:targetInk, borderDash:[5,4], borderWidth:1.5, order:-1,
-        });
+    function readPreference() {
         try {
-            const options = {
-                responsive:true, maintainAspectRatio:false, spanGaps:false,
-                scales:{
-                    x:{grid:{display:false}, border:{display:false}, ticks:{color:color('muted'), maxRotation:0, font:{size:11}}},
-                    y:{beginAtZero:bars, grace:'6%', grid:{color:color('chart-grid')}, border:{display:false},
-                        ticks:{color:color('muted'), maxTicksLimit:5, callback:value => fmtVal(value, unit === '%' ? '%' : '')}},
-                },
-                interaction:{mode:'index', intersect:false},
-                plugins:{'dgranel-motion-presentation':false, legend:{display:false}, datalabels:{display:false}, tooltip:{
-                    backgroundColor:color('tooltip'), titleColor:color('text'), bodyColor:color('text'),
-                    borderColor:color('border'), borderWidth:1, padding:10, displayColors:true,
-                    callbacks:{label:context => context.dataset.label + ': ' + format(context.parsed.y, unit)},
-                }},
-                animation:!reduced.matches && animate ? {duration:360} : false,
-            };
-            const type = bars ? 'bar' : 'line';
-            const chartData = {labels:history.map(point => point.label), datasets};
-            if (chart && chart.config.type === type && !animate) {
-                chart.data = chartData;
-                chart.options = options;
-                chart.update('none');
-            } else {
-                destroyChart();
-                chart = new Chart(canvas, {type, data:chartData, options});
-            }
-            chartKey = nextKey;
-        } catch {
-            destroyChart();
-            canvas.hidden = legend.hidden = true;
-            message.hidden = false;
-            message.textContent = 'Gráfico indisponível no momento.';
-        }
+            const saved = JSON.parse(localStorage.getItem('dgranel.home.' + userId));
+            return typeof saved?.auto === 'boolean' ? saved.auto : null;
+        } catch { return null; }
     }
 
     function updateControls() {
-        const key = JSON.stringify(slides.map(item => [item.key, item.item.indicador]));
-        if (key !== dotsKey) {
-            dotsKey = key;
-            $('homeDots').replaceChildren(...slides.map(({item}, index) => {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.setAttribute('aria-label', 'Slide ' + (index + 1) + ': ' + item.indicador);
-                button.onclick = () => go(index, true);
-                return button;
-            }));
-        }
-        [...$('homeDots').children].forEach((dot, index) => {
-            dot.setAttribute('aria-current', index === slideIndex ? 'true' : 'false');
-        });
-        $('homePosition').textContent = (slideIndex + 1) + ' / ' + slides.length;
-        for (const id of ['homePrevious','homeNext','homePlayback']) $(id).disabled = slides.length < 2;
+        $('homePosition').textContent = (slideIndex + 1) + ' / ' + deck.length;
+        for (const id of ['homePrevious','homePlayback','homeNext']) $(id).disabled = deck.length < 2;
         const playback = $('homePlayback');
-        const label = allowsPlayback() ? 'Pausar reprodução automática' : 'Iniciar reprodução automática';
-        playback.title = label;
+        const label = playing() ? 'Pausar reprodução automática' : 'Iniciar reprodução automática';
+        playback.dataset.playing = String(playing());
         playback.setAttribute('aria-label', label);
-        playback.dataset.playing = String(allowsPlayback());
+        playback.title = label;
+    }
+
+    function chartOptions(animate) {
+        return {
+            responsive:true, maintainAspectRatio:false, animation:animate && !reduced.matches ? {duration:520} : false,
+            plugins:{
+                'dgranel-motion-presentation':false, datalabels:false,
+                tooltip:{backgroundColor:cssColor('panel'), titleColor:cssColor('text'), bodyColor:cssColor('text'),
+                    borderColor:cssColor('border'), borderWidth:1, padding:11},
+            },
+        };
+    }
+
+    function indicatorChart(entry, model) {
+        const {history, target, current} = model;
+        const unit = unitOf(entry);
+        const bars = /^(qtd\.?|unid\.?)$/i.test(unit);
+        const hasHistory = history.some(point => point.value !== null);
+        const area = !bars && unit !== '%' && history.every(point => point.value === null || point.value >= 0) && !(target < 0);
+        const line = cssColor('chart-line'), accent = cssColor('accent');
+        const datasets = [{
+            label:'Resultado',
+            data:history.map(point => point.value),
+            backgroundColor:bars ? history.map(point => point === current ? line : line + '64') : line + '23',
+            borderColor:line, borderWidth:bars ? 0 : 2, borderRadius:bars ? 5 : 0, maxBarThickness:40,
+            pointRadius:history.map(point => point === current ? 4 : 2.5), pointHoverRadius:6,
+            pointBackgroundColor:history.map(point => point === current ? accent : line),
+            fill:area, spanGaps:false,
+        }];
+        if (target !== null) datasets.push({
+            type:'line', label:'Meta atual', data:history.map(() => target), borderColor:accent, borderDash:[5,4],
+            borderWidth:1.5, pointRadius:0, spanGaps:false,
+        });
+        const ink = cssColor('muted');
+        const options = {
+            scales:{
+                x:{grid:{display:false}, border:{display:false}, ticks:{color:ink, maxRotation:0, font:{size:11}}},
+                y:{beginAtZero:bars || area, grace:'6%', grid:{color:cssColor('grid')}, border:{display:false},
+                    ticks:{color:ink, maxTicksLimit:5, callback:value => format(value, unit === '%' ? '%' : '')}},
+            },
+            interaction:{mode:'index', intersect:false},
+            plugins:{
+                legend:{display:datasets.length > 1, labels:{color:ink, usePointStyle:true, boxWidth:8}},
+                tooltip:{callbacks:{label:context => context.dataset.label + ' · ' + format(context.parsed.y, unit)}},
+            },
+        };
+        return {
+            chart:hasHistory ? {type:bars ? 'bar' : 'line', data:{labels:history.map(point => point.label), datasets}, options} : null,
+            table:{headers:['Competência','Resultado', ...(target === null ? [] : ['Meta atual'])],
+                rows:hasHistory ? history.map(point => [point.label, format(point.value, unit),
+                    ...(target === null ? [] : [format(target, unit)])]) : [],
+                issue:hasHistory ? '' : 'Nenhum registro no histórico deste recorte.'},
+        };
+    }
+
+    function applyChartModel(model, title, animate) {
+        chart?.destroy();
+        chart = null;
+        const canvas = $('homeCanvas'), area = $('homeChartArea'), message = $('homeChartMessage');
+        const values = $('homeChartValues'), slide = $('homeSlide');
+        const hasRows = model.table.rows.length > 0;
+        let showPlot = Boolean(model.chart && typeof window.Chart === 'function');
+        canvas.hidden = !showPlot;
+        area.hidden = !showPlot && hasRows;
+        if (showPlot) {
+            const defaults = chartOptions(animate);
+            const config = model.chart;
+            const plugins = {...config.options.plugins, ...defaults.plugins};
+            plugins.tooltip = {...config.options.plugins.tooltip, ...defaults.plugins.tooltip};
+            canvas.setAttribute('aria-label', title);
+            try {
+                chart = new Chart(canvas, {...config, options:{...config.options, ...defaults, plugins}});
+            } catch {
+                showPlot = false;
+            }
+        }
+        canvas.hidden = !showPlot;
+        area.hidden = !showPlot && hasRows;
+        message.hidden = showPlot || hasRows;
+        message.textContent = model.table.issue || 'Gráfico indisponível no momento.';
+        slide.classList.toggle('home-table-slide', !showPlot && hasRows);
+        slide.classList.toggle('home-has-values', hasRows);
+        values.replaceChildren();
+        if (!hasRows) return;
+        const table = dashboardChartTable(model.table);
+        table.setAttribute('aria-label', 'Valores de ' + title);
+        if (showPlot) {
+            const details = element('details', 'home-values');
+            details.append(element('summary', '', 'Ver valores'), table);
+            values.append(details);
+        } else values.append(table);
     }
 
     function renderSlide(animate = false, direction = 1) {
-        const entry = slides[slideIndex];
-        $('homeSlide').hidden = $('homeControls').hidden = !entry;
+        const entry = deck[slideIndex];
+        $('homeSlide').hidden = controls.hidden = !entry;
         $('homeFeatureEmpty').hidden = Boolean(entry);
-        $('homeSettingsButton').disabled = !catalog.length;
         if (!entry) {
-            destroyChart();
-            const [title, message] = readingState === 'loading'
-                ? ['Carregando indicadores', 'Aguardando a leitura da base corporativa.']
-                : readingState !== 'ready' ? ['Indicadores indisponíveis', 'Consulte o estado da sincronização no rodapé.']
-                : catalog.length ? ['Nenhum destaque para exibir', 'Selecione indicadores na configuração de destaques.']
-                : ['Nenhum indicador cadastrado', 'Acesse os indicadores para consultar a base.'];
-            $('homeEmptyTitle').textContent = title;
-            $('homeEmptyText').textContent = message;
+            chart?.destroy();
+            chart = null;
+            slideKey = null;
+            $('homeEmptyTitle').textContent = readingState === 'ready' ? 'Nenhum gráfico ou indicador cadastrado'
+                : readingState === 'loading' ? 'Carregando a operação' : 'Dados indisponíveis';
+            $('homeEmptyText').textContent = readingState === 'ready' ? 'Os gráficos e indicadores aparecerão aqui ao serem cadastrados.'
+                : readingState === 'loading' ? 'Aguardando leitura da base.' : 'Consulte o estado da sincronização no rodapé.';
             return;
         }
-        const model = data.series(entry, points, position);
-        const {current, previous, delta, target, direction:rule, result, unconfirmed} = model;
-        const unit = resolveChartUnit({unit:entry.item.und});
-        const name = $('homeIndicatorName');
-        name.textContent = entry.item.indicador;
-        name.title = entry.item.indicador;
-        $('homeSector').textContent = entry.item.setor || 'Sem setor cadastrado';
-        $('homeSector').title = $('homeSector').textContent;
-        $('homeValue').textContent = format(current?.value ?? null, unit);
-        const variation = $('homeVariation');
-        variation.dataset.tone = delta && ['menor_melhor','maior_melhor'].includes(rule)
-            ? (rule === 'menor_melhor' ? delta < 0 : delta > 0) ? 'good' : 'attention' : 'neutral';
-        const signed = delta === null ? '' : (delta > 0 ? '+' : '') + (unit === '%' ? fmtVal(delta) + ' p.p.' : format(delta, unit));
-        variation.textContent = delta === null ? 'Variação indisponível'
-            : (delta === 0 ? 'Sem variação' : signed) + ' vs. ' + previous.label;
-        const targetStatus = $('homeTargetStatus');
-        targetStatus.textContent = result === 'OK' ? 'Dentro da meta' : result === 'ACOMPANHAR' ? 'Fora da meta'
-            : current?.value == null ? 'Sem registro' : unconfirmed ? 'Meta zero a confirmar' : target === null ? 'Sem meta'
-            : rule === 'neutro' ? 'Direção neutra' : 'Direção pendente';
-        targetStatus.dataset.tone = result === 'OK' ? 'good' : result === 'ACOMPANHAR' ? 'attention' : 'neutral';
-        $('homeSlideMeta').textContent = [
-            current?.label ?? 'Sem competência',
-            previous ? previous.label + ': ' + format(previous.value, unit) : 'Sem competência anterior',
-            target === null ? (unconfirmed ? 'Meta a confirmar' : 'Meta não cadastrada') : 'Meta ' + format(target, unit),
-            INTELLIGENCE_DIRECTION_LABELS[rule] ?? 'Direção pendente',
-        ].join(' · ');
         updateControls();
-        draw(entry, model, animate);
+        const nextKey = JSON.stringify([catalogKey, currentTheme, position, entry.key]);
+        if (slideKey === nextKey || document.hidden) return;
+        slideKey = nextKey;
+        $('homeSlide').setAttribute('aria-label', $('homePosition').textContent);
+        $('homeSector').textContent = kindLabels[entry.kind] + ' · ' + sourceOf(entry);
+        $('homeIndicatorName').textContent = entry.title;
+        const status = $('homeTargetStatus'), meta = $('homeSlideMeta'), variation = $('homeVariation');
+        const indicator = entry.indicator;
+        $('homeReading').hidden = status.hidden = $('homeOpenIndicator').hidden = !indicator;
+        let model;
+        if (entry.kind === 'chart') {
+            model = buildDashboardChart(entry.config, points.slice(0, position + 1).map(point => point.label));
+            meta.textContent = [entry.config.desc, model.table.rows.length ? model.table.issue || model.note : ''].filter(Boolean).join(' · ');
+        } else if (indicator) {
+            const analysis = data.series(indicator, points, position);
+            const {current, previous, delta, target, direction:rule, result, unconfirmed} = analysis;
+            const unit = unitOf(entry);
+            $('homeValue').textContent = format(current?.value ?? null, unit);
+            const directional = ['menor_melhor','maior_melhor'].includes(rule);
+            variation.dataset.tone = delta && directional
+                ? (rule === 'menor_melhor' ? delta < 0 : delta > 0) ? 'good' : 'attention' : 'neutral';
+            variation.textContent = delta === null ? 'Sem comparação mensal' :
+                (delta === 0 ? 'Sem variação' : (delta > 0 ? '+' : '') +
+                    (unit === '%' ? format(delta) + ' p.p.' : format(delta, unit))) + ' vs. ' + previous.label;
+            const state = overview.readings.get(indicator.key)?.status;
+            status.textContent = result !== 'N/A' || state === 'missing' ? statusLabels[state]
+                : unconfirmed ? 'Meta zero a confirmar' : target === null ? 'Sem meta'
+                : rule === 'neutro' ? 'Direção neutra' : 'Direção pendente';
+            status.dataset.tone = statusTones[state] ?? 'neutral';
+            meta.textContent = [current?.label, target === null ? null : 'Meta atual ' + format(target, unit),
+                INTELLIGENCE_DIRECTION_LABELS[rule]].filter(Boolean).join(' · ');
+            model = indicatorChart(entry, analysis);
+        } else {
+            meta.textContent = 'O indicador vinculado a este KPI está indisponível.';
+            model = {table:{rows:[], issue:'Nenhum histórico disponível.'}};
+        }
+        meta.hidden = !meta.textContent;
+        applyChartModel(model, entry.title, animate);
+        slideMotion?.cancel();
         if (animate && !reduced.matches) {
-            slideMotion?.cancel();
             slideMotion = $('homeSlide').animate(
-                [{opacity:.2, transform:'translateX(' + (direction * 9) + 'px)'}, {opacity:1, transform:'translateX(0)'}],
-                {duration:360, easing:'cubic-bezier(.2,.7,.2,1)'},
+                [{opacity:.3, transform:'translateX(' + (8 * direction) + 'px)'},{opacity:1, transform:'translateX(0)'}],
+                {duration:380, easing:'cubic-bezier(.2,.7,.2,1)'},
             );
         }
     }
 
     function go(index, manual = false) {
-        if (slides.length < 2) return;
-        const next = (index + slides.length) % slides.length;
+        if (!deck.length) return;
+        const next = (index + deck.length) % deck.length;
+        const direction = index >= slideIndex ? 1 : -1;
         resetClock();
-        if (next !== slideIndex) {
-            const direction = index > slideIndex ? 1 : -1;
-            slideIndex = next;
-            renderSlide(true, direction);
-            if (manual) $('homeAnnouncement').textContent =
-                'Slide ' + (slideIndex + 1) + ' de ' + slides.length + '. ' + slides[slideIndex].item.indicador;
-        }
+        slideIndex = next;
+        renderSlide(true, direction);
+        if (manual) $('homeAnnouncement').textContent = deck[next].title + ' · ' + $('homePosition').textContent;
+        syncCatalogSelection();
         schedule();
     }
 
-    function alertDetails(alert) {
-        navigateToAlerts();
-        const fields = {View:'all', Severity:'TODOS', Sector:'TODOS', Indicator:String(alert.indicatorIndex),
-            Competency:alert.competency, Category:alert.category};
-        for (const [key, value] of Object.entries(fields)) {
-            const select = $('alertFilter' + key);
-            if (select && [...select.options].some(option => option.value === value)) select.value = value;
-        }
-        renderAlertsList();
-        $('alertsContainer').querySelector('button')?.focus({preventScroll:true});
+    function renderDistribution(animate) {
+        const {counts} = overview;
+        const mode = distributionMode, gauge = mode === 'gauge';
+        const keys = gauge ? ['within','outside'] : Object.keys(statusLabels);
+        const values = keys.map(key => counts[key]);
+        const eligible = counts.within + counts.outside;
+        const available = readingState === 'ready' && position >= 0 && catalog.length > 0;
+        const visual = $('homeDistributionVisual'), empty = $('homeDistributionEmpty'), canvas = $('homeDistributionChart');
+        const canPlot = available && values.some(Boolean) && typeof window.Chart === 'function';
+        visual.dataset.mode = mode;
+        visual.hidden = !canPlot;
+        empty.hidden = canPlot;
+        empty.textContent = !available ? 'Sem indicadores na competência.' : !values.some(Boolean) ?
+            'Nenhum indicador avaliável na competência.' : 'Gráfico indisponível no momento.';
+        $('homeDistributionValue').hidden = !gauge;
+        $('homeDistributionLegend').hidden = !available;
+        $('homeDistributionMode').disabled = !available;
+        $('homeDistributionPeriod').textContent = points[position]?.label ?? 'Sem competência selecionada';
+        $('homeRate').textContent = eligible ? percent.format(counts.within / eligible) : '—';
+        for (const [key, id] of Object.entries({within:'homeWithinLegend', outside:'homeOutsideLegend',
+            ineligible:'homeIneligibleLegend', missing:'homeMissingLegend'})) $(id).textContent = integer.format(counts[key]);
+        distributionChart?.destroy();
+        distributionChart = null;
+        if (!canPlot || document.hidden) return;
+        const labels = keys.map(key => statusLabels[key]);
+        canvas.setAttribute('aria-label', labels.map((label,index) => label + ' ' + values[index]).join(', '));
+        const options = chartOptions(animate);
+        options.plugins.legend = {display:false};
+        const colors = keys.map(key => cssColor('plot-' + statusTones[key]));
+        distributionChart = new Chart(canvas, {
+            type:mode === 'pie' ? 'pie' : 'doughnut',
+            data:{labels, datasets:[{data:values, backgroundColor:colors, borderColor:cssColor('panel'), borderWidth:2, hoverOffset:4}]},
+            options:{...options, cutout:mode === 'pie' ? 0 : gauge ? '77%' : '62%', rotation:gauge ? -90 : 0,
+                circumference:gauge ? 180 : 360, layout:{padding:5}},
+        });
     }
 
-    function renderAlerts() {
-        const critical = alerts?.filter(alert => alert.severity === 'CRITICO').length ?? 0;
-        const unread = alerts?.filter(alert => !alert.isRead).length ?? 0;
-        updateHeaderAlertsBadge(unread);
-        setCount('homeAlertCount', alerts?.length ?? null);
-        $('homeAlertsButton').dataset.tone = critical ? 'critical' : alerts?.some(alert => alert.severity === 'ATENCAO') ? 'attention' : 'neutral';
-        $('homeAlertContext').textContent = alerts ? critical + ' críticos · ' + unread + ' não lidos' : 'Notificações indisponíveis';
-        const ranked = [...(alerts ?? [])].sort((a,b) => (rank[a.severity] ?? 3) - (rank[b.severity] ?? 3) ||
-            Number(b.competency === periodLabel) - Number(a.competency === periodLabel) || Number(a.isRead) - Number(b.isRead));
-        const list = $('homeAlertList');
-        const visible = ranked.slice(0,2);
-        const signature = JSON.stringify([Boolean(alerts), readingState, visible]);
-        if (list.dataset.signature === signature) return;
-        list.dataset.signature = signature;
+    function renderMetrics() {
+        const {counts} = overview;
+        const available = readingState === 'ready';
+        const hasPeriod = position >= 0;
+        const eligible = counts.within + counts.outside, total = catalog.length;
+        const recorded = total - counts.missing;
+        const evaluated = eligible ? 'De ' + eligible + ' avaliáveis' : 'Sem indicadores avaliáveis';
+        const metrics = [
+            ['Total', available ? total : null, available ? recorded + ' com registro na competência' : 'Base indisponível', recorded, total],
+            ['OnTarget', hasPeriod && eligible ? counts.within : null, evaluated, counts.within, eligible],
+            ['Outside', hasPeriod && eligible ? counts.outside : null, evaluated, counts.outside, eligible],
+            ['Missing', hasPeriod ? counts.missing : null, hasPeriod ? 'De ' + total + ' cadastrados' : 'Sem competência disponível', counts.missing, total],
+        ];
+        for (const [key, count, caption, part, whole] of metrics) {
+            const value = $('home' + key);
+            value.dataset.value = String(count);
+            value.textContent = count === null ? '—' : integer.format(count);
+            const prefix = key === 'OnTarget' ? 'On' : key;
+            $('home' + prefix + 'Context').textContent = caption;
+            $('home' + prefix + 'Meter').style.width = whole ? part / whole * 100 + '%' : '0%';
+        }
+        root.querySelectorAll('[data-home-status]').forEach(button => {
+            const key = button.dataset.homeStatus;
+            button.disabled = key === 'all' ? !total : !hasPeriod || !counts[key];
+        });
+    }
+
+    function renderSectors() {
+        const list = $('homeSectorList');
         list.replaceChildren();
-        for (const alert of visible) {
-            const button = document.createElement('button');
+        if (position < 0 || !overview.sectors.length) {
+            list.append(element('p','home-chart-message','Sem registros por setor.'));
+            return;
+        }
+        for (const {name, total, recorded} of overview.sectors) {
+            const button = element('button', 'home-sector-row');
             button.type = 'button';
-            button.onclick = () => alertDetails(alert);
-            const badge = document.createElement('span');
-            badge.className = 'home-status';
-            badge.dataset.tone = alert.severity === 'CRITICO' ? 'critical' : alert.severity === 'ATENCAO' ? 'attention' : 'neutral';
-            badge.textContent = severity[alert.severity] ?? 'Alerta';
-            const description = document.createElement('span');
-            const title = document.createElement('strong');
-            title.textContent = alert.indicator;
-            const detail = document.createElement('small');
-            detail.textContent = (alert.title || category[alert.category] || 'Acompanhamento') + ' · ' + alert.competency;
-            description.append(title, detail);
-            button.title = alert.message;
-            button.append(badge, description);
+            button.title = name;
+            button.setAttribute('aria-label', name + ', ' + recorded + ' de ' + total + ' indicadores com registro');
+            const meter = element('span', 'home-meter');
+            const fill = element('span', '');
+            fill.style.width = recorded / total * 100 + '%';
+            meter.append(fill);
+            button.append(element('span', 'home-sector-name', name), element('strong', '', recorded + ' / ' + total), meter);
+            button.onclick = () => showCatalog('all', name);
             list.append(button);
         }
-        if (!visible.length) {
-            const message = document.createElement('p');
-            message.textContent = alerts ? 'Nenhum alerta ativo pelos critérios atuais.'
-                : readingState === 'loading' ? 'Carregando notificações…' : 'Notificações indisponíveis no momento.';
-            list.append(message);
+    }
+
+    function syncCatalogSelection() {
+        for (const item of $('homeCatalogGrid').querySelectorAll('button[data-entry]')) {
+            item.setAttribute('aria-current', String(item.dataset.entry === deck[slideIndex]?.key));
         }
     }
 
-    function renderSummary() {
-        let within = 0;
-        outside = [];
-        if (position >= 0) {
-            for (const entry of catalog) {
-                const value = data.numeric(entry.values[points[position].index]);
-                const evaluation = data.evaluation(entry.item, value);
-                if (evaluation.result === 'OK') within++;
-                if (evaluation.result === 'ACOMPANHAR') outside.push({...entry, value, target:evaluation.target});
-            }
-        }
-        const eligible = within + outside.length;
-        const context = periodLabel ? 'De ' + eligible + ' avaliáveis · ' + periodLabel : 'Sem competência disponível';
-        const available = readingState === 'ready';
-        setCount('homeTotal', available ? catalog.length : null);
-        setCount('homeOnTarget', eligible ? within : null);
-        setCount('homeOutside', eligible ? outside.length : null);
-        $('homeTotalContext').textContent = available ? 'Base de indicadores' : readingState === 'loading' ? 'Carregando base' : 'Base indisponível';
-        $('homeOnContext').textContent = $('homeOutsideContext').textContent = context;
-        $('homeOutsideButton').disabled = !outside.length;
+    function renderCatalog() {
+        const term = searchText($('homeSearch').value);
+        const sector = $('homeSectorFilter').value, status = $('homeStatusFilter').value;
+        const filtered = deck.filter(entry => {
+            const item = entry.indicator?.item;
+            const reading = overview.readings.get(entry.indicator?.key);
+            return (kind === 'all' || entry.kind === kind) &&
+                (!sector || item && sectorOf(item) === sector) && (status === 'all' || reading?.status === status) &&
+                (!term || searchText([entry.title, sourceOf(entry), item?.setor, item?.indicador, entry.config?.desc].join(' ')).includes(term));
+        });
+        root.querySelectorAll('[data-home-kind]').forEach(button =>
+            button.setAttribute('aria-pressed', String(button.dataset.homeKind === kind)));
+        const shown = Math.min(showCount, filtered.length);
+        $('homeCatalogCount').textContent = filtered.length ? shown + ' de ' + filtered.length + ' itens' : 'Nenhum item encontrado';
+        $('homeCatalogMore').hidden = shown >= filtered.length;
+        const cards = filtered.slice(0, shown).map(entry => {
+            const button = element('button', 'home-catalog-card');
+            button.type = 'button';
+            button.dataset.entry = entry.key;
+            button.dataset.kind = entry.kind;
+            const source = sourceOf(entry);
+            const reading = overview.readings.get(entry.indicator?.key);
+            const value = reading ? format(reading.value, unitOf(entry)) : chartLabels[entry.config?.type] || kindLabels[entry.kind];
+            const badge = element('span', 'home-card-badge', kindLabels[entry.kind]);
+            const headline = element('span','home-card-name',entry.title);
+            const detail = element('span','home-card-source',source);
+            const tileValue = element('strong','home-card-value',value);
+            tileValue.dataset.tone = statusTones[reading?.status] ?? 'neutral';
+            button.append(badge, headline, detail, tileValue);
+            button.onclick = () => {
+                go(deck.indexOf(entry), true);
+                jumpTo($('homeFeatureTitle'), carousel);
+            };
+            return button;
+        });
+        $('homeCatalogGrid').replaceChildren(...cards);
+        syncCatalogSelection();
+    }
+
+    function jumpTo(heading, host) {
+        heading.focus({preventScroll:true});
+        host.scrollIntoView({block:'start', behavior:reduced.matches ? 'instant' : 'smooth'});
+    }
+
+    function showCatalog(status, sector = '') {
+        kind = 'indicator';
+        $('homeSearch').value = '';
+        $('homeSectorFilter').value = sector;
+        $('homeStatusFilter').value = status;
+        showCount = pageSize;
+        renderCatalog();
+        jumpTo($('homeCatalogTitle'), $('homeCatalog'));
+    }
+
+    function refreshSync() {
+        const nextKey = JSON.stringify([catalogKey, isSavingState, hasUnsavedChanges, $('lastSavedTag').textContent]);
+        if (nextKey === syncKey) return;
+        syncKey = nextKey;
         const savedAt = pendingTracker.version ? new Date(pendingTracker.version) : null;
+        const available = readingState === 'ready';
         const updated = available && savedAt && Number.isFinite(savedAt.valueOf()) ? ' · ' + clock.format(savedAt) : '';
-        const lastMonthlyUpdate = catalog.reduce((latest, {item}) => {
-            const date = typeof item.ultimaAtualizacao === 'string' ? Date.parse(item.ultimaAtualizacao) : NaN;
-            return Number.isFinite(date) && date > latest ? date : latest;
-        }, -Infinity);
-        const monthly = $('homeMonthlyUpdate');
-        monthly.hidden = !Number.isFinite(lastMonthlyUpdate);
-        if (!monthly.hidden) {
-            monthly.textContent = 'Dados mensais · ' + clock.format(lastMonthlyUpdate);
-            monthly.title = 'Última atualização dos valores mensais (horário de Brasília)';
-        }
+        const latest = catalog.reduce((date, {item}) => Math.max(date, Date.parse(item.ultimaAtualizacao) || -Infinity), -Infinity);
+        $('homeMonthlyUpdate').hidden = !Number.isFinite(latest);
+        if (Number.isFinite(latest)) $('homeMonthlyUpdate').textContent = 'Dados mensais · ' + clock.format(latest);
         $('homeSyncLabel').textContent = readingState === 'loading' ? 'Sincronizando…' : !available ? 'Leitura indisponível'
             : isSavingState ? 'Salvando…' : $('lastSavedTag').textContent === 'Falha ao salvar' ? 'Falha ao salvar'
-            : hasUnsavedChanges ? 'Alterações pendentes'
-            : updated ? 'Base confirmada' + updated : 'Base carregada';
-        renderAlerts();
-    }
-
-    function updateSlides() {
-        const previous = slides[slideIndex]?.key;
-        const preferred = preferences.keys.map(key => catalog.find(entry => entry.key === key)).filter(Boolean);
-        slides = preferred.length ? [...new Set(preferred)] : data.defaultSlides(catalog, points);
-        slideIndex = Math.max(0, slides.findIndex(entry => entry.key === previous));
-        if (previous !== slides[slideIndex]?.key) resetClock();
-    }
-
-    function reload() {
-        const state = document.body.hasAttribute('data-reading') ? 'loading'
-            : supabaseReady && supabaseStateLoaded ? 'ready' : 'error';
-        const ready = state === 'ready';
-        const labels = getSelectedDashboardMonthLabels();
-        const nextCatalogKey = JSON.stringify([state, stateRevision, pendingTracker.version, labels, currentData.length]);
-        if (catalogKey !== nextCatalogKey || readingState !== state) {
-            catalogKey = nextCatalogKey;
-            readingState = state;
-            catalog = ready ? data.entries(currentData, item => getDashboardChartData(item).values) : [];
-            points = ready ? data.periods(labels, new Date(), activeYear !== null) : [];
-            const picker = $('homePeriod');
-            picker.replaceChildren(new Option('Mais recente', ''), ...points.map(point => new Option(point.label, point.label)));
-            picker.disabled = !points.length;
-            picker.value = '';
-            if (picker.dataset.selected && [...picker.options].some(option => option.value === picker.dataset.selected)) {
-                picker.value = picker.dataset.selected;
-            }
-            updateSlides();
-        }
-        const requested = $('homePeriod').value;
-        const auto = points.findLastIndex(point => catalog.some(entry => data.numeric(entry.values[point.index]) !== null));
-        position = requested !== '' ? points.findIndex(point => point.label === requested) : auto >= 0 ? auto : points.length - 1;
-        periodLabel = points[position]?.label ?? null;
-        $('homePeriod').options[0].textContent = periodLabel ? 'Mais recente' : 'Indisponível';
-        if (requested === '' && periodLabel) $('homePeriod').options[0].textContent = periodLabel + ' · mais recente';
-        const nextAlertKey = JSON.stringify([catalogKey, [...getReadAlertIds()], clock.format(new Date()).split(',')[0]]);
-        if (nextAlertKey !== alertKey) {
-            alertKey = nextAlertKey;
-            try { alerts = ready ? generateDeterministicAlerts() : null; }
-            catch { alerts = null; }
-        }
-        const nextSummaryKey = JSON.stringify([nextAlertKey, position, isSavingState, hasUnsavedChanges, $('lastSavedTag').textContent]);
-        if (summaryKey !== nextSummaryKey) {
-            summaryKey = nextSummaryKey;
-            renderSummary();
-        }
-        renderSlide();
-        schedule();
+            : hasUnsavedChanges ? 'Alterações pendentes' : updated ? 'Base confirmada' + updated : 'Base carregada';
     }
 
     function refresh() {
@@ -420,189 +426,193 @@
             if (active) {
                 active.abort();
                 active = null;
-                finishCounts();
+                inView = false;
+                gesture = null;
                 resetClock();
-                destroyChart();
+                chart?.destroy();
+                distributionChart?.destroy();
+                chart = distributionChart = null;
                 slideMotion?.cancel();
-                touchStart = null;
-                root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+                slideKey = catalogKey = null;
             }
             if (!currentSession) userId = null;
             return;
         }
-        if (userId !== currentSession.user.id) {
-            userId = currentSession.user.id;
-            preferences = readPreferences();
+        if (userId !== currentSession.user?.id) {
+            userId = currentSession.user?.id;
+            autoplayPreference = readPreference();
             $('homePeriod').dataset.selected = '';
-            slides = [];
+            $('homeSearch').value = '';
+            $('homeStatusFilter').value = 'all';
+            $('homeSectorFilter').value = '';
+            kind = 'all';
+            showCount = pageSize;
+            deck = [];
             slideIndex = 0;
-            resetClock();
-            catalogKey = alertKey = summaryKey = null;
-        }
-        $('homeGreeting').textContent = data.greeting(currentSession.user);
-        if (!active) {
-            active = new AbortController();
             catalogKey = null;
-            const {signal} = active;
-            const detailObserver = new MutationObserver(schedule);
-            detailObserver.observe($('modalDetail'), {attributes:true, attributeFilter:['class']});
-            signal.addEventListener('abort', () => detailObserver.disconnect(), {once:true});
-            for (const type of ['pointerenter','pointerleave','focusin','focusout']) {
-                carousel.addEventListener(type, () => queueMicrotask(schedule), {signal});
-            }
-            document.addEventListener('visibilitychange', () => {
-                if (document.hidden) {
-                    finishCounts();
-                    destroyChart();
-                } else reload();
-                schedule();
-            }, {signal});
-            reduced.addEventListener('change', () => {
-                finishCounts();
-                slideMotion?.cancel();
-                resetClock();
-                reload();
-            }, {signal});
+            resetClock();
         }
-        reload();
-    }
-
-    function openPreferences() {
-        const chosen = new Set(slides.map(entry => entry.key));
-        $('homeAutoplayPreference').checked = allowsPlayback();
-        $('homeInterval').value = preferences.seconds;
-        $('homePreferenceMessage').textContent = '';
-        $('homeIndicatorChoices').replaceChildren();
-        const ordered = [...slides, ...catalog.filter(entry => !chosen.has(entry.key))];
-        for (const entry of ordered) {
-            const label = document.createElement('label');
-            const checkbox = document.createElement('input');
-            checkbox.type = 'checkbox';
-            checkbox.checked = chosen.has(entry.key);
-            checkbox.value = entry.key;
-            const title = document.createElement('span');
-            title.textContent = entry.item.indicador + ' · ' + entry.item.setor;
-            label.append(checkbox, title);
-            $('homeIndicatorChoices').append(label);
+        if (!active) observePlayback();
+        const state = document.body.hasAttribute('data-reading') ? 'loading'
+            : supabaseReady && supabaseStateLoaded ? 'ready' : 'error';
+        const labels = getDashboardMonthLabels();
+        const nextKey = JSON.stringify([state, stateRevision, pendingTracker.version, activeYear, labels]);
+        if (nextKey !== catalogKey) {
+            const previous = deck[slideIndex]?.key;
+            catalogKey = nextKey;
+            readingState = state;
+            const ready = state === 'ready';
+            catalog = ready ? data.entries(currentData, item => getDashboardChartData(item, labels).values) : [];
+            points = ready ? data.periods(labels, new Date(), activeYear !== null) : [];
+            const readStandard = id => standardCharts.includes(id) ? getDefaultChartConfig(id) : null;
+            deck = ready ? data.rotation(catalog, dashboards, customCharts, kpiCards, readStandard, indicatorIndex) : [];
+            slideIndex = Math.max(0, deck.findIndex(entry => entry.key === previous));
+            if (previous !== deck[slideIndex]?.key) resetClock();
+            const picker = $('homePeriod');
+            picker.replaceChildren(new Option('Mais recente', ''), ...points.map(point => new Option(point.label, point.label)));
+            picker.disabled = !points.length;
+            const recent = points.findLastIndex(point => catalog.some(entry => data.numeric(entry.values[point.index]) !== null));
+            latestPosition = recent < 0 ? points.length - 1 : recent;
+            picker.options[0].textContent = points.length ? points[latestPosition].label + ' · mais recente' : 'Indisponível';
+            picker.value = points.some(point => point.label === picker.dataset.selected) ? picker.dataset.selected : '';
+            position = picker.value ? points.findIndex(point => point.label === picker.value) : latestPosition;
+            const counts = deck.reduce((totals, {kind}) => { totals[kind]++; return totals; }, {chart:0, kpi:0, indicator:0});
+            const label = (count, one, many) => integer.format(count) + ' ' + (count === 1 ? one : many);
+            $('homeDeckSummary').textContent = ready
+                ? [label(counts.chart,'gráfico','gráficos'),label(counts.kpi,'KPI','KPIs'),
+                    label(counts.indicator,'indicador','indicadores')].join(' · ')
+                : 'Gráficos, KPIs e indicadores da operação';
+            updateOverview();
         }
-        $('homeSettings').showModal();
-        pausedForDialog = true;
+        refreshSync();
+        renderSlide();
         schedule();
     }
 
-    function applyPreferences(next) {
-        preferences = next;
-        savePreferences();
-        updateSlides();
-        resetClock();
-        $('homeSettings').close();
-        refresh();
+    function updateOverview() {
+        overview = data.summarize(catalog, points[position]);
+        const select = $('homeSectorFilter'), selected = select.value;
+        const options = overview.sectors.map(({name}) => name).sort((a,b) => a.localeCompare(b,'pt-BR'));
+        select.replaceChildren(new Option('Todos os setores', ''), ...options.map(name => new Option(name, name)));
+        select.value = options.includes(selected) ? selected : '';
+        renderMetrics();
+        renderDistribution(true);
+        renderSectors();
+        renderCatalog();
+    }
+
+    function observePlayback() {
+        active = new AbortController();
+        const {signal} = active;
+        const intersection = new IntersectionObserver(([entry]) => {
+            inView = entry.intersectionRatio >= .25;
+            schedule();
+        }, {threshold:.25});
+        intersection.observe(carousel);
+        const modal = new MutationObserver(schedule);
+        modal.observe($('modalDetail'), {attributes:true, attributeFilter:['class']});
+        signal.addEventListener('abort', () => { intersection.disconnect(); modal.disconnect(); });
+        for (const type of ['pointerenter','pointerleave']) $('homeSlide').addEventListener(type, () => queueMicrotask(schedule), {signal});
+        for (const type of ['focusin','focusout','close']) document.addEventListener(type, () => queueMicrotask(schedule), {signal, capture:true});
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                chart?.destroy();
+                distributionChart?.destroy();
+                chart = distributionChart = null;
+                slideKey = null;
+            } else {
+                renderDistribution(false);
+                renderSlide();
+            }
+            schedule();
+        }, {signal});
+        reduced.addEventListener('change', () => {
+            slideMotion?.cancel();
+            resetClock();
+            updateControls();
+            schedule();
+        }, {signal});
     }
 
     document.addEventListener('DOMContentLoaded', () => {
         root = $('view-home');
         carousel = $('homeCarousel');
-        for (const id of ['homeTotal','homeOnTarget','homeOutside','homeAlertCount']) {
-            const visual = $(id), accessible = document.createElement('span');
-            accessible.className = 'home-visually-hidden';
-            accessible.textContent = 'Indisponível';
-            visual.setAttribute('aria-hidden', 'true');
-            visual.after(accessible);
-        }
-        const bar = document.createElement('span');
-        bar.className = 'home-progress';
-        bar.setAttribute('aria-hidden', 'true');
-        $('homeControls').append(bar);
-        root.querySelectorAll('[data-home-tab]').forEach(button => {
-            button.onclick = () => {
-                switchTab(button.dataset.homeTab);
-                $('v3Title')?.focus({preventScroll:true});
-            };
-        });
-        root.querySelectorAll('[data-home-alerts]').forEach(button => { button.onclick = navigateToAlerts; });
-        $('homeSync').onclick = () => window.DGranelDataStatus?.open($('homeSync'));
+        controls = $('homeControls');
         $('homePeriod').onchange = event => {
-            event.target.dataset.selected = event.target.value;
+            const picker = event.target;
+            picker.dataset.selected = picker.value;
+            position = picker.value ? points.findIndex(point => point.label === picker.value) : latestPosition;
             resetClock();
+            updateOverview();
             refresh();
         };
-        $('homeOpenIndicator').onclick = () => {
-            if (slides[slideIndex]) openDetailModal(slides[slideIndex].index);
+        $('homeDistributionMode').onchange = event => {
+            distributionMode = event.target.value;
+            renderDistribution(true);
         };
+        $('homeSync').onclick = () => window.DGranelDataStatus?.open($('homeSync'));
+        $('homeOpenIndicator').onclick = () => openDetailModal(deck[slideIndex].indicator.index);
         $('homePrevious').onclick = () => go(slideIndex - 1, true);
         $('homeNext').onclick = () => go(slideIndex + 1, true);
         $('homePlayback').onclick = () => {
-            preferences.auto = !allowsPlayback();
-            savePreferences();
+            autoplayPreference = !playing();
+            try { localStorage.setItem('dgranel.home.' + userId, JSON.stringify({auto:autoplayPreference})); } catch {}
             resetClock();
             updateControls();
             schedule();
         };
         carousel.addEventListener('keydown', event => {
-            if (!['ArrowLeft','ArrowRight'].includes(event.key) || slides.length < 2) return;
+            if (!['ArrowLeft','ArrowRight'].includes(event.key) || deck.length < 2 ||
+                event.target.closest('.dashboard-chart-table')) return;
             event.preventDefault();
-            go(slideIndex + (event.key === 'ArrowLeft' ? -1 : 1), true);
+            go(slideIndex + (event.key === 'ArrowRight' ? 1 : -1), true);
         });
-        $('homeChartArea').addEventListener('pointerdown', event => {
-            if (event.pointerType === 'touch') {
-                touchStart = [event.clientX, event.clientY];
-                schedule();
-            }
+        const slide = $('homeSlide');
+        slide.addEventListener('pointerdown', event => {
+            if (event.pointerType !== 'touch' || event.target.closest('button, summary, .dashboard-chart-table')) return;
+            gesture = [event.clientX, event.clientY];
+            slide.setPointerCapture(event.pointerId);
+            schedule();
         });
-        $('homeChartArea').addEventListener('pointerup', event => {
-            if (touchStart && event.pointerType === 'touch') {
-                const distance = event.clientX - touchStart[0];
-                if (Math.abs(distance) > 45 && Math.abs(event.clientY - touchStart[1]) < 35) {
-                    go(slideIndex + (distance < 0 ? 1 : -1), true);
+        slide.addEventListener('pointerup', event => {
+            if (!gesture) return;
+            const dx = event.clientX - gesture[0], dy = event.clientY - gesture[1];
+            gesture = null;
+            if (deck.length > 1 && Math.abs(dx) > 45 && Math.abs(dy) < 35) go(slideIndex + (dx < 0 ? 1 : -1), true);
+            schedule();
+        });
+        slide.addEventListener('pointercancel', () => { gesture = null; schedule(); });
+        const filter = () => { showCount = pageSize; renderCatalog(); };
+        $('homeSearch').oninput = filter;
+        $('homeSectorFilter').onchange = filter;
+        $('homeStatusFilter').onchange = filter;
+        root.querySelectorAll('[data-home-kind]').forEach(button => {
+            button.onclick = () => {
+                kind = button.dataset.homeKind;
+                if (kind === 'chart') {
+                    $('homeSectorFilter').value = '';
+                    $('homeStatusFilter').value = 'all';
                 }
-            }
-            touchStart = null;
-            schedule();
+                filter();
+            };
         });
-        $('homeChartArea').addEventListener('pointercancel', () => {
-            touchStart = null;
-            schedule();
+        root.querySelectorAll('[data-home-status]').forEach(button => {
+            button.onclick = () => showCatalog(button.dataset.homeStatus);
         });
-        $('homeSettingsButton').onclick = openPreferences;
-        $('homeRestore').onclick = () => applyPreferences(standard());
-        $('homePreferences').onsubmit = event => {
-            event.preventDefault();
-            const keys = [...$('homeIndicatorChoices').querySelectorAll('input:checked')].map(input => input.value);
-            if (keys.length < 1 || keys.length > 8) {
-                $('homePreferenceMessage').textContent = 'Selecione de 1 a 8 indicadores para salvar.';
-                return;
-            }
-            const auto = $('homeAutoplayPreference').checked;
-            applyPreferences({keys, seconds:Number($('homeInterval').value), auto:auto === allowsPlayback() ? preferences.auto : auto});
-        };
-        root.querySelectorAll('[data-home-close]').forEach(button => {
-            button.onclick = () => button.closest('dialog').close();
-        });
-        for (const id of ['homeSettings','homeOutsideDialog']) $(id).addEventListener('close', () => {
-            pausedForDialog = false;
-            schedule();
-        });
-        $('homeOutsideButton').onclick = () => {
-            $('homeOutsidePeriod').textContent = 'Competência ' + periodLabel;
-            $('homeOutsideList').replaceChildren(...outside.map(entry => {
-                const button = document.createElement('button');
-                button.type = 'button';
-                const unit = resolveChartUnit({unit:entry.item.und});
-                button.textContent = entry.item.indicador + ' · ' + format(entry.value, unit) + ' · Meta ' + format(entry.target, unit);
-                button.onclick = () => {
-                    $('homeOutsideDialog').close();
-                    openDetailModal(entry.index);
-                };
-                return button;
-            }));
-            $('homeOutsideDialog').showModal();
-            pausedForDialog = true;
-            schedule();
+        $('homeCatalogMore').onclick = () => {
+            const firstNew = showCount;
+            showCount += pageSize;
+            renderCatalog();
+            $('homeCatalogGrid').children[firstNew]?.focus();
         };
         refresh();
     });
     window.DGranelHome = {
         refresh,
-        themeChanged() { if (active) renderSlide(); },
+        themeChanged() {
+            if (!active) return;
+            renderDistribution(false);
+            renderSlide();
+        },
     };
 })();
