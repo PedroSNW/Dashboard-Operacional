@@ -149,82 +149,113 @@ try {
         await shot('antes-1366x768-light');
     } else {
     for (let count=0; count<100; count++) {
-        if (await evalJS("document.getElementById('homeTotal')?.dataset.value==='10' && Boolean(Chart.getChart('homeCanvas'))")) break;
+        if (await evalJS("document.getElementById('homeTotal')?.dataset.value==='10' && Boolean(Chart.getChart('homeHistoryChart'))")) break;
         await sleep(100);
     }
     const click = id => evalJS("document.getElementById(" + JSON.stringify(id) + ").click()");
     const choose = (id,value) => evalJS("(()=>{const e=document.getElementById(" + JSON.stringify(id) +
         "); e.value=" + JSON.stringify(value) + "; e.dispatchEvent(new Event('change'));})()");
-    const selectEntry = title => evalJS("(()=>{const e=document.getElementById('homeSearch');e.value=" + JSON.stringify(title) +
-        ";e.dispatchEvent(new Event('input'));document.querySelector('#homeCatalogGrid button').click();document.activeElement.blur()})()");
-    await evaluateCheck("document.getElementById('homeTotal').dataset.value==='10' && Boolean(Chart.getChart('homeCanvas'))",
-        'Login, leitura do snapshot e Chart.js ' + await evalJS("JSON.stringify({errors:__errors,calls:__calls})"));
+    const selectedCard = "document.querySelector('#homeChartGrid .home-entry[data-focused]')";
+    const selectEntry = async title => {
+        await click('homeBrowse');
+        await evalJS("homeSearch.value=" + JSON.stringify(title) +
+            ";homeSearch.dispatchEvent(new Event('input'));homeCatalogGrid.querySelector('button').click();document.activeElement.blur()");
+    };
+    await evaluateCheck("homeTotal.dataset.value==='10' && !homeOverviewPage.hidden && Boolean(Chart.getChart('homeHistoryChart'))",
+        'Primeira tela após autenticação ' + await evalJS("JSON.stringify({errors:__errors,calls:__calls})"));
     await evaluateCheck("homeOnTarget.dataset.value==='4' && homeOutside.dataset.value==='1' && homeMissing.dataset.value==='2' && homeRate.textContent==='80%'", 'Classificação, ausência e denominador');
-    await evaluateCheck("homeDeckSummary.textContent==='4 gráficos · 1 KPI · 10 indicadores' && homePosition.textContent==='1 / 15' && homeSector.textContent.includes('Operação · Frota')", 'Gráficos dos dois painéis, legado, deduplicação e exclusões');
     await evaluateCheck("![...homePeriod.options].some(o=>o.text.includes('2099')) && homePlayback.dataset.playing==='false'", 'Competências futuras e movimento reduzido');
-    await evaluateCheck("!document.querySelector('#homeQuickTitle,#homeIntelTitle') && document.querySelectorAll('.home-fleet img').length===2", 'Nova estrutura e cena da frota');
-    const geometry = () => evalJS("(()=>{const nodes=[...document.querySelectorAll('#workspaceMain,#view-home,#homeCarousel,.home-side,#homeCatalog')];const chart=Chart.getChart('homeCanvas');return {overflows:nodes.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.id||e.className),chart:[chart.width,chart.height],body:[document.documentElement.scrollWidth,innerWidth]};})()");
-    for (const [width,height] of [[1920,1080],[1440,900],[1366,768],[1024,768],[768,1024],[390,844],[320,720]]) {
+    const geometry = () => evalJS("(()=>{const stage=homeStage.getBoundingClientRect();const dock=homeControls.getBoundingClientRect();const screens=[...homeStage.children].filter(e=>!e.hidden);const overflows=[...screens[0].querySelectorAll('.home-panel,.home-chart-grid,.home-summary-grid,.home-analysis-grid')].filter(e=>{const r=e.getBoundingClientRect();return r.bottom>stage.bottom+1||r.left<stage.left-1||r.right>stage.right+1||e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2}).map(e=>[e.className,e.querySelector('h3')?.textContent,e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight]);return{document:[document.documentElement.scrollHeight,innerHeight,document.documentElement.scrollWidth,innerWidth,scrollY],dock:dock.bottom,active:screens.length,overflows};})()");
+    for (const [width,height] of [[568,320],[844,390],[320,568],[390,844],[768,1024],[1024,768],[1280,570],[1366,768],[1440,900],[1920,1080]]) {
         await emulation(width,height,width < 500);
         for (const theme of ['light','dark']) {
-            await evalJS("applyTheme(" + JSON.stringify(theme) + "); scrollTo(0,0)");
+            await evalJS("applyTheme(" + JSON.stringify(theme) + ")");
             await frame();
-            const g = await geometry();
-            assert(!g.overflows.length && g.body[0]<=g.body[1]+1 && g.chart[0]>150 && g.chart[1]>150,
-                width+' '+theme+' '+JSON.stringify(g));
+            const count = await evalJS("homePagePicker.options.length");
+            for (let index=0;index<count;index++) {
+                await choose('homePagePicker',String(index));
+                await frame();
+                const g = await geometry();
+                assert(g.document[0]<=height+1 && g.document[2]<=width+1 && !g.document[4] && g.dock<=height+1 &&
+                    g.active===1 && !g.overflows.length, width+'x'+height+' '+theme+' página '+index+' '+JSON.stringify(g));
+                if (index<=2 && (width===1440 || width===390)) await shot('apresentacao-'+width+'-'+theme+'-tela-'+(index+1));
+            }
+            await choose('homePagePicker','0');
             await evaluateCheck("getComputedStyle(document.querySelector('.home-fleet .fleet-scene-day')).opacity==='" +
                 (theme==='light' ? '1' : '0')+"'", 'Cena da frota · '+theme);
-            if (width===1440 || width===390) {
-                await shot('panorama-'+width+'-'+theme);
-                if (width===390 && theme==='dark') await shot('panorama-mobile-completo',true);
-            }
         }
-        console.log('PASS layout',width,height);
+        console.log('PASS sem rolagem em todas as telas',width,height);
     }
+
     await emulation(1440,900);
+    await frame();
     await click('homeNext');
-    await evaluateCheck("homeIndicatorName.textContent==='Dados da frota' && !Chart.getChart('homeCanvas') && homeChartValues.querySelector('table').tBodies[0].rows.length===2", 'Gráfico tabular preservado');
-    await evalJS("homeNext.focus()");
-    await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
-    await evalJS("document.activeElement.blur()");
-    await evaluateCheck("Chart.getChart('homeCanvas').config.type==='doughnut' && Chart.getChart('homeCanvas').data.datasets[0].data[0]===100", 'Navegação por teclado e rosca de outro painel');
+    await evaluateCheck("!homeSectorsPage.hidden && Chart.getChart('homeDistributionChart').config.type==='doughnut'", 'Segunda tela com setores e rosca');
     await choose('homeDistributionMode','pie');
     await evaluateCheck("Chart.getChart('homeDistributionChart').config.type==='pie' && Chart.getChart('homeDistributionChart').data.datasets[0].data.join(',')==='4,1,3,2'", 'Pizza e proporção sobre todo o cadastro');
-    await choose('homeDistributionMode','doughnut');
-    await evaluateCheck("Chart.getChart('homeDistributionChart').config.type==='doughnut' && homeDistributionValue.hidden", 'Rosca de composição');
-    const visited = await evalJS("(()=>{const names=[]; for(let n=0;n<15;n++){names.push(homeIndicatorName.textContent);homeNext.click()}return names;})()");
-    assert(new Set(visited).size===15 && visited.includes('Veículos em verificação') && visited.includes('Pontuação') &&
-        !visited.some(name=>name.includes('removido')), 'Rotação completa '+JSON.stringify(visited));
-    await selectEntry('Acidentes com culpa');
-    await evaluateCheck("Chart.getChart('homeCanvas').data.datasets[0].data.includes(null)",'Lacunas preservadas');
-    await selectEntry('milhao');
-    await evaluateCheck("homeValue.textContent.includes('acidentes por milhão de km') && !homeVariation.textContent.includes('p.p.')", 'Unidade operacional preservada');
-    await selectEntry('Disponibilidade da frota');
-    await evaluateCheck("homeVariation.textContent.includes('+1 p.p.')", 'Pontos percentuais');
-    await selectEntry('acima da velocidade');
-    await evaluateCheck("homeTargetStatus.textContent==='Meta zero a confirmar'", 'Meta zero não confirmada');
-    await choose('homePeriod','Jun/2021');
-    await evaluateCheck("homeValue.textContent==='0 Qtd' && homeMissing.dataset.value==='1'", 'Zero observado e mudança de competência');
-    await choose('homePeriod','');
-    await evalJS("document.querySelector('.home-metric[data-home-status=outside]').click()");
-    await evaluateCheck("homeStatusFilter.value==='outside' && homeCatalogGrid.children.length===1 && homeCatalogGrid.textContent.includes('Acidentes com culpa')", 'Cartão filtra lista fora da meta');
     await evalJS("[...homeSectorList.children].find(e=>e.title==='Frota').click()");
-    await evaluateCheck("homeSectorFilter.value==='Frota' && homeCatalogGrid.children.length===2", 'Barra filtra os indicadores do setor');
-    await choose('homeSectorFilter','');
-    await click('homeCatalogMore');
-    await evaluateCheck("homeCatalogGrid.children.length===10", 'Catálogo revela todos os indicadores');
+    await evaluateCheck("homeCatalog.open && homeSectorFilter.value==='Frota' && homeCatalogGrid.children.length===2", 'Barra filtra os indicadores do setor');
+    await evalJS("homeCatalog.close();homeNext.focus()");
+    await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+    await evaluateCheck("!homeChartsPage.hidden && homeChartGrid.children.length>1 && homeChartGrid.textContent.includes('Operação · Frota')", 'Teclado, painéis agrupados e deduplicação');
+    const visited = await evalJS("(()=>{const names=[]; const count=homePagePicker.options.length; for(let n=0;n<count;n++){if(!homeChartsPage.hidden)names.push(...[...homeChartGrid.querySelectorAll('h3')].map(node=>node.textContent));homeNext.click()}return names;})()");
+    assert(visited.length===15 && new Set(visited).size===15 && visited.includes('Veículos em verificação') &&
+        visited.includes('Pontuação') && !visited.some(name=>name.includes('removido')), 'Rotação completa '+JSON.stringify(visited));
+    await selectEntry('Dados da frota');
+    await evaluateCheck(selectedCard + ".querySelector('.home-table-preview').children.length===2", 'Tabela preservada na apresentação');
+    await evalJS(selectedCard + ".querySelector('footer button').click()");
+    await evaluateCheck("homeValuesDialog.open && homeValuesTable.querySelector('table').tBodies[0].rows.length===2", 'Detalhe tabular');
+    await evalJS("homeValuesDialog.close()");
+    await selectEntry('Disponibilidade em rosca');
+    await evaluateCheck("Chart.getChart(" + selectedCard + ".querySelector('canvas')).data.datasets[0].data[0]===100", 'Rosca de outro painel');
+    await selectEntry('Acidentes com culpa');
+    await evaluateCheck("Chart.getChart(" + selectedCard + ".querySelector('canvas')).data.datasets[0].data.includes(null)", 'Lacunas preservadas');
+    await selectEntry('Disponibilidade da frota');
+    await evaluateCheck(selectedCard + ".textContent.includes('+1 p.p.')", 'Pontos percentuais');
+    await selectEntry('acima da velocidade');
+    await evaluateCheck(selectedCard + ".textContent.includes('Meta zero a confirmar')", 'Meta zero não confirmada');
+    await choose('homePeriod','Jun/2021');
+    await evaluateCheck(selectedCard + ".textContent.includes('0 Qtd') && homeMissing.dataset.value==='1'", 'Zero e competência');
+    await choose('homePeriod','');
+    await choose('homePagePicker','0');
+    await evalJS("document.querySelector('.home-metric[data-home-status=outside]').click()");
+    await evaluateCheck("homeCatalog.open && homeStatusFilter.value==='outside' && homeCatalogGrid.children.length===1", 'Cartão filtra o catálogo');
+    await evalJS("homeCatalog.close()");
+    await click('homeBrowse');
+    await click('homeCatalogNext');
+    await evaluateCheck("homeCatalogPosition.textContent==='2 / 3' && homeCatalogGrid.children.length===6", 'Catálogo paginado');
+    await evalJS("homeCatalog.close()");
     await selectEntry('Veículos em verificação');
-    await evaluateCheck("homeValue.textContent==='Sem dado' && !Chart.getChart('homeCanvas') && homeChartMessage.textContent.includes('Nenhum registro')", 'Indicador sem histórico permanece acessível');
-    await click('homeOpenIndicator');
-    await evaluateCheck("!document.querySelector('#modalDetail').classList.contains('hidden')", 'Acesso ao detalhe');
+    await evaluateCheck(selectedCard + ".textContent.includes('Nenhum registro')", 'Indicador sem histórico');
+    await evalJS(selectedCard + ".querySelector('footer button').click()");
+    await evaluateCheck("!modalDetail.classList.contains('hidden')", 'Acesso ao detalhe');
     await evalJS("closeModal('modalDetail')");
     await click('homeSync');
     await evaluateCheck("workspaceDataDialog.open && workspaceDataState.textContent==='Base sincronizada'", 'Estado da sincronização');
     await evalJS("workspaceDataDialog.close();currentData[0].valores[5]=25;saveData(currentData)");
     await evaluateCheck("homeOutside.dataset.value==='2'", 'Atualização retroativa');
-    await selectEntry('SCORE - Mensal');
-    await evalJS("scrollTo(0,0); document.activeElement.blur()");
+
+    await emulation(390,844,true);
+    await choose('homePagePicker','0');
+    await frame();
+    const coords = await evalJS("(()=>{const r=homeStage.getBoundingClientRect();return {x:r.left+r.width*.8,y:r.top+30};})()");
+    await cdp('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+    await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[coords]});
+    await cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:coords.x-120,y:coords.y}]});
+    await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await evaluateCheck("!homeSectorsPage.hidden && scrollY===0", 'Deslizar no celular sem rolagem');
+    await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
+
+    await emulation(1440,900);
+    await choose('homePagePicker','0');
     await motion('no-preference');
+    await frame();
+    await click('homeNext');
+    const animation = await evalJS("({outgoing:Boolean(homeStage.querySelector('.home-outgoing')),frames:homeSectorsPage.getAnimations().map(a=>a.effect.getKeyframes()),reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})");
+    assert(animation.outgoing && animation.frames.some(frames=>frames[0].transform==='translateX(100%)'), 'Animação lateral da tela inteira '+JSON.stringify(animation));
+    await sleep(480);
+    await evaluateCheck("!homeStage.querySelector('.home-outgoing')", 'Limpeza da tela anterior');
+    await evalJS("document.activeElement.blur()");
     const initial = await evalJS("homePosition.textContent");
     await sleep(8400);
     await evaluateCheck("homePosition.textContent!==" + JSON.stringify(initial), 'Reprodução automática de oito segundos');
@@ -232,27 +263,26 @@ try {
     await evalJS("homeNext.focus({preventScroll:true})");
     await sleep(8200);
     await evaluateCheck("homePosition.textContent===" + JSON.stringify(stable), 'Pausa por foco');
-    await evalJS("document.activeElement.blur(); Object.defineProperty(document,'hidden',{configurable:true,value:true}); document.dispatchEvent(new Event('visibilitychange'))");
-    await evaluateCheck("!Chart.getChart('homeCanvas') && !Chart.getChart('homeDistributionChart')", 'Gráficos desligados com documento oculto');
+    await evalJS("document.activeElement.blur();Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))");
+    await evaluateCheck("!Object.values(Chart.instances).some(item=>homeStage.contains(item.canvas))", 'Gráficos desligados com documento oculto');
     await evalJS("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))");
-    await evaluateCheck("Boolean(Chart.getChart('homeCanvas'))", 'Retorno dos gráficos');
     await click('homePlayback');
     await evalJS("switchTab('dashboard')");
-    await evaluateCheck("!Chart.getChart('homeCanvas') && !Chart.getChart('homeDistributionChart') && Chart.getChart('canvas_series')?.data.datasets[0].data.includes(610)", 'Limpeza ao sair e Painéis preservados');
+    await evaluateCheck("!Object.values(Chart.instances).some(item=>homeStage.contains(item.canvas)) && Chart.getChart('canvas_series')?.data.datasets[0].data.includes(610) && getComputedStyle(document.documentElement).overflowY!=='hidden'", 'Saída da apresentação e Painéis preservados');
     for (const tab of ['datagrid','reports','intelligence','onepage','governance','home']) {
         await evalJS("switchTab(" + JSON.stringify(tab) + ")");
         await evaluateCheck("!document.getElementById('view-" + tab + "').classList.contains('hidden')", 'Navegação '+tab);
     }
-    await evaluateCheck("homePlayback.dataset.playing==='false' && Object.values(Chart.instances).filter(c=>c.canvas.id==='homeCanvas').length===1", 'Preferência persistida e instância única');
+    await evaluateCheck("homePlayback.dataset.playing==='false' && scrollY===0", 'Pausa persistida e retorno à Visão Geral');
     await evaluateCheck("__calls.filter(call=>call==='dashboard_state').length===1 && !__calls.includes('IA') && __errors.length===0",
         'Sem consultas extras e erros: ' + await evalJS('JSON.stringify({errors:__errors,calls:__calls})'));
     await evalJS("supabaseStateLoaded=false; refreshOperationalUI()");
-    await evaluateCheck("homeTotal.dataset.value==='null' && !homeFeatureEmpty.hidden", 'Falha na leitura');
+    await evaluateCheck("homeTotal.dataset.value==='null' && !homeOverviewPage.hidden && homeNext.disabled", 'Falha na leitura');
     await evalJS("supabaseStateLoaded=true; customCharts=[]; dashboards=[]; kpiCards=[]; saveData([])");
-    await evaluateCheck("homeTotal.dataset.value==='0' && !homeFeatureEmpty.hidden", 'Base vazia confirmada');
+    await evaluateCheck("homeTotal.dataset.value==='0' && !homeOverviewPage.hidden && homeNext.disabled", 'Base vazia confirmada');
     await evalJS('handleAuthSession(null)');
-    await evaluateCheck("!document.body.classList.contains('authenticated') && !Chart.getChart('homeCanvas')", 'Sessão encerrada');
-    console.log('PASS catálogo, rotação, gráficos, dados, preferências e navegação');
+    await evaluateCheck("!document.body.classList.contains('authenticated') && !Chart.getChart('homeHistoryChart')", 'Sessão encerrada');
+    console.log('PASS apresentação, navegação manual e automática, filtros, dados e ciclo de vida');
     }
     if (Deno.args.includes('--regression')) {
         const file = new URL(baseline
