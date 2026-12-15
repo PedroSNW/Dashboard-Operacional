@@ -150,56 +150,114 @@
         </section>
         <div id="view-home" class="page-view">
             <div class="home-toolbar">
-                <label class="home-period">
-                    <i data-lucide="calendar-days" aria-hidden="true"></i><span>Competência</span>
-                    <select id="homePeriod" disabled><option>Indisponível</option></select>
-                </label>
-                <button type="button" id="homeSync" class="home-text-button" aria-haspopup="dialog">
-                    <i data-lucide="database" aria-hidden="true"></i><span id="homeSyncLabel">Aguardando leitura</span>
-                </button>
+                <div class="home-toolbar-left">
+                    <label class="home-period">
+                        <i data-lucide="calendar-days" aria-hidden="true"></i>
+                        <span>Competência</span>
+                        <select id="homePeriod" disabled><option>Indisponível</option></select>
+                    </label>
+                    <span class="home-toolbar-badge" id="homeActiveScreenBadge">Tela 1 de 4 · Panorama</span>
+                </div>
+                <div class="home-toolbar-right">
+                    <button type="button" id="homeSync" class="home-pill-action" aria-haspopup="dialog">
+                        <span class="home-sync-dot" aria-hidden="true"></span>
+                        <i data-lucide="database" aria-hidden="true"></i>
+                        <span id="homeSyncLabel">Aguardando leitura</span>
+                    </button>
+                </div>
             </div>
 
             <section id="homeCarousel" class="home-carousel" aria-label="Apresentação da operação" aria-roledescription="carrossel">
                 <div id="homeStage" class="home-stage">
+                    <!-- TELA 1: PANORAMA OPERACIONAL -->
                     <section id="homeOverviewPage" class="home-screen home-overview" aria-labelledby="homeHeading">
                         <div class="home-banner">
                             <div class="fleet-scene home-fleet" aria-hidden="true">
                                 <img src="maxresdefault.jpg" alt="" width="1024" height="576" fetchpriority="high" decoding="async">
                                 <img class="fleet-scene-day" src="comboio-dia.webp" alt="" width="1280" height="720" decoding="async">
                             </div>
-                            <p class="home-eyebrow"><i data-lucide="shield-check" aria-hidden="true"></i> Segurança viária</p>
-                            <h2 id="homeHeading">Panorama operacional</h2>
+                            <div class="home-banner-content">
+                                <p class="home-eyebrow"><i data-lucide="shield-check" aria-hidden="true"></i> Gestão de Transportes &amp; Segurança Viária</p>
+                                <h2 id="homeHeading">Panorama operacional</h2>
+                            </div>
+                            <div class="home-banner-pill">
+                                <span class="home-banner-pill-label">Aderência global</span>
+                                <strong id="homeBannerRate">—</strong>
+                            </div>
                         </div>
+
                         <div class="home-metrics" aria-label="Resumo da competência">
-                            <button class="home-metric home-panel" type="button" data-home-status="all" data-tone="primary" disabled>
-                                <span><i data-lucide="layers" aria-hidden="true"></i> Indicadores cadastrados</span>
-                                <strong id="homeTotal">—</strong><small id="homeTotalContext">Aguardando leitura</small>
-                                <span class="home-meter" aria-hidden="true"><span id="homeTotalMeter"></span></span>
+                            <button class="home-metric home-panel" style="--stagger:0" type="button" data-home-status="all" data-tone="primary" disabled>
+                                <div class="home-metric-top">
+                                    <span class="home-metric-icon"><i data-lucide="layers" aria-hidden="true"></i></span>
+                                    <span class="home-metric-label">Indicadores cadastrados</span>
+                                </div>
+                                <strong id="homeTotal">—</strong>
+                                <div class="home-metric-foot">
+                                    <small id="homeTotalContext">Aguardando leitura</small>
+                                    <span class="home-meter" aria-hidden="true"><span id="homeTotalMeter"></span></span>
+                                </div>
                             </button>
-                            <button class="home-metric home-panel" type="button" data-home-status="within" data-tone="good" disabled>
-                                <span><i data-lucide="circle-check" aria-hidden="true"></i> Dentro da meta</span>
-                                <strong id="homeOnTarget">—</strong><small id="homeOnContext">Aguardando competência</small>
-                                <span class="home-meter" aria-hidden="true"><span id="homeOnMeter"></span></span>
+
+                            <button class="home-metric home-panel" style="--stagger:1" type="button" data-home-status="within" data-tone="good" disabled>
+                                <div class="home-metric-top">
+                                    <span class="home-metric-icon"><i data-lucide="circle-check" aria-hidden="true"></i></span>
+                                    <span class="home-metric-label">Dentro da meta</span>
+                                </div>
+                                <strong id="homeOnTarget">—</strong>
+                                <div class="home-metric-foot">
+                                    <small id="homeOnContext">Aguardando competência</small>
+                                    <span class="home-meter" aria-hidden="true"><span id="homeOnMeter"></span></span>
+                                </div>
                             </button>
-                            <button class="home-metric home-panel" type="button" data-home-status="outside" data-tone="attention" disabled>
-                                <span><i data-lucide="triangle-alert" aria-hidden="true"></i> Fora da meta</span>
-                                <strong id="homeOutside">—</strong><small id="homeOutsideContext">Aguardando competência</small>
-                                <span class="home-meter" aria-hidden="true"><span id="homeOutsideMeter"></span></span>
+
+                            <button class="home-metric home-panel" style="--stagger:2" type="button" data-home-status="outside" data-tone="attention" disabled>
+                                <div class="home-metric-top">
+                                    <span class="home-metric-icon"><i data-lucide="triangle-alert" aria-hidden="true"></i></span>
+                                    <span class="home-metric-label">Fora da meta</span>
+                                </div>
+                                <strong id="homeOutside">—</strong>
+                                <div class="home-metric-foot">
+                                    <small id="homeOutsideContext">Aguardando competência</small>
+                                    <span class="home-meter" aria-hidden="true"><span id="homeOutsideMeter"></span></span>
+                                </div>
                             </button>
-                            <button class="home-metric home-panel" type="button" data-home-status="missing" data-tone="secondary" disabled>
-                                <span><i data-lucide="clipboard-list" aria-hidden="true"></i> Sem registro</span>
-                                <strong id="homeMissing">—</strong><small id="homeMissingContext">Aguardando competência</small>
-                                <span class="home-meter" aria-hidden="true"><span id="homeMissingMeter"></span></span>
+
+                            <button class="home-metric home-panel" style="--stagger:3" type="button" data-home-status="missing" data-tone="secondary" disabled>
+                                <div class="home-metric-top">
+                                    <span class="home-metric-icon"><i data-lucide="clipboard-list" aria-hidden="true"></i></span>
+                                    <span class="home-metric-label">Sem registro</span>
+                                </div>
+                                <strong id="homeMissing">—</strong>
+                                <div class="home-metric-foot">
+                                    <small id="homeMissingContext">Aguardando competência</small>
+                                    <span class="home-meter" aria-hidden="true"><span id="homeMissingMeter"></span></span>
+                                </div>
                             </button>
                         </div>
+
                         <div class="home-summary-grid">
-                            <article class="home-panel home-plot-panel home-history">
-                                <header><h3>Histórico das metas</h3><p>Indicadores avaliáveis por competência</p></header>
+                            <article class="home-panel home-plot-panel home-history" style="--stagger:4">
+                                <header class="home-panel-head">
+                                    <div>
+                                        <h3>Histórico das metas</h3>
+                                        <p>Evolução mensal de indicadores avaliáveis</p>
+                                    </div>
+                                    <div class="home-inline-legend">
+                                        <span data-tone="good">Dentro da meta</span>
+                                        <span data-tone="attention">Fora da meta</span>
+                                    </div>
+                                </header>
                                 <div class="home-chart"><canvas id="homeHistoryChart" role="img" aria-label="Histórico dos indicadores dentro e fora da meta"></canvas><p class="home-chart-message" hidden></p></div>
-                                <div class="home-inline-legend"><span data-tone="good">Dentro da meta</span><span data-tone="attention">Fora da meta</span></div>
                             </article>
-                            <article class="home-panel home-plot-panel home-gauge">
-                                <header><h3>Metas atingidas</h3><p id="homeGaugeContext">Aguardando competência</p></header>
+
+                            <article class="home-panel home-plot-panel home-gauge" style="--stagger:5">
+                                <header class="home-panel-head">
+                                    <div>
+                                        <h3>Metas atingidas</h3>
+                                        <p id="homeGaugeContext">Aguardando competência</p>
+                                    </div>
+                                </header>
                                 <div class="home-chart">
                                     <canvas id="homeGaugeChart" role="img" aria-label="Proporção de indicadores avaliáveis dentro da meta"></canvas>
                                     <div id="homeGaugeValue" class="home-gauge-value" hidden><strong id="homeRate">—</strong><small>dos avaliáveis</small></div>
@@ -209,10 +267,28 @@
                         </div>
                     </section>
 
+                    <!-- TELAS 2 E 3: INDICADORES PRINCIPAIS (SEGURANÇA & FROTA/CUSTOS) -->
+                    <section id="homeChartsPage" class="home-screen home-analytical" aria-labelledby="homeChartsTitle" hidden>
+                        <header class="home-screen-heading">
+                            <div>
+                                <p class="home-eyebrow" id="homeChartsSubtitle"></p>
+                                <h2 id="homeChartsTitle"></h2>
+                            </div>
+                            <span class="home-screen-hint">Clique em um card para inspecionar o histórico completo</span>
+                        </header>
+                        <div id="homeChartGrid" class="home-chart-grid"></div>
+                    </section>
+
+                    <!-- TELA 4: SETORES E COBERTURA -->
                     <section id="homeSectorsPage" class="home-screen home-analytical" aria-labelledby="homeSectorsTitle" hidden>
-                        <header class="home-screen-heading"><div><p class="home-eyebrow">Cobertura dos dados</p><h2 id="homeSectorsTitle">Setores e situação das metas</h2></div></header>
+                        <header class="home-screen-heading">
+                            <div>
+                                <p class="home-eyebrow">Cobertura e governança dos dados</p>
+                                <h2 id="homeSectorsTitle">Setores e situação das metas</h2>
+                            </div>
+                        </header>
                         <div class="home-analysis-grid">
-                            <article class="home-panel home-plot-panel home-distribution">
+                            <article class="home-panel home-plot-panel home-distribution" style="--stagger:0">
                                 <header class="home-panel-head">
                                     <div><h3>Distribuição dos indicadores</h3><p id="homeDistributionPeriod"></p></div>
                                     <label class="home-select"><span class="home-visually-hidden">Formato do gráfico</span>
@@ -227,7 +303,7 @@
                                     <button type="button" data-home-status="missing" data-tone="neutral"><span>Sem registro</span><strong id="homeMissingLegend"></strong></button>
                                 </div>
                             </article>
-                            <article class="home-panel home-plot-panel home-sectors">
+                            <article class="home-panel home-plot-panel home-sectors" style="--stagger:1">
                                 <header class="home-panel-head">
                                     <div><h3>Registros por setor</h3><p>Indicadores preenchidos na competência</p></div>
                                     <div class="home-mini-controls" id="homeSectorControls" hidden>
@@ -240,38 +316,40 @@
                             </article>
                         </div>
                     </section>
-
-                    <section id="homeChartsPage" class="home-screen home-analytical" aria-labelledby="homeChartsTitle" hidden>
-                        <header class="home-screen-heading"><div><p class="home-eyebrow" id="homeChartsSubtitle"></p><h2 id="homeChartsTitle"></h2></div></header>
-                        <div id="homeChartGrid" class="home-chart-grid"></div>
-                    </section>
                 </div>
 
+                <!-- DOCK EXECUTIVA MODERNA COM ABAS EM PÍLULA -->
                 <div class="home-dock" id="homeControls">
                     <div class="home-progress-track" aria-hidden="true"><span class="home-progress" id="homeProgress"></span></div>
-                    <label class="home-page-select home-select"><span class="home-visually-hidden">Ir para uma tela</span><select id="homePagePicker"></select></label>
-                    <div class="home-carousel-buttons">
-                        <button type="button" id="homePrevious" class="home-icon-button" aria-label="Tela anterior" title="Tela anterior"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
-                        <button type="button" id="homePlayback" class="home-icon-button" aria-label="Pausar apresentação"><i data-lucide="pause" aria-hidden="true"></i><i data-lucide="play" aria-hidden="true"></i></button>
-                        <button type="button" id="homeNext" class="home-icon-button" aria-label="Próxima tela" title="Próxima tela"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
-                        <span id="homePosition" class="home-position"></span>
+
+                    <div class="home-page-tabs" id="homePageTabs" role="tablist" aria-label="Telas da Visão Geral"></div>
+
+                    <div class="home-dock-right">
+                        <div class="home-carousel-buttons">
+                            <button type="button" id="homePrevious" class="home-icon-button" aria-label="Tela anterior" title="Tela anterior"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+                            <button type="button" id="homePlayback" class="home-icon-button" aria-label="Pausar apresentação"><i data-lucide="pause" aria-hidden="true"></i><i data-lucide="play" aria-hidden="true"></i></button>
+                            <button type="button" id="homeNext" class="home-icon-button" aria-label="Próxima tela" title="Próxima tela"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+                            <span id="homePosition" class="home-position"></span>
+                        </div>
+                        <button type="button" id="homeBrowse" class="home-explore-button" aria-haspopup="dialog">
+                            <i data-lucide="search" aria-hidden="true"></i>
+                            <span>Explorar tudo</span>
+                            <span class="home-explore-count" id="homeBrowseCount">0</span>
+                        </button>
                     </div>
-                    <button type="button" id="homeBrowse" class="home-text-button" aria-haspopup="dialog">
-                        <i data-lucide="search" aria-hidden="true"></i><span>Explorar</span>
-                    </button>
                 </div>
                 <span class="home-visually-hidden" id="homeAnnouncement" role="status"></span>
             </section>
 
             <dialog class="home-dialog" id="homeCatalog" aria-labelledby="homeCatalogTitle">
                 <header class="home-panel-head">
-                    <div><h2 id="homeCatalogTitle">Gráficos e indicadores</h2><p id="homeCatalogCount" role="status"></p></div>
+                    <div><h2 id="homeCatalogTitle">Catálogo completo de indicadores e gráficos</h2><p id="homeCatalogCount" role="status"></p></div>
                     <button type="button" class="home-icon-button" data-home-close aria-label="Fechar catálogo"><i data-lucide="x" aria-hidden="true"></i></button>
                 </header>
                 <label class="home-search"><i data-lucide="search" aria-hidden="true"></i><input id="homeSearch" type="search" placeholder="Buscar por nome, painel ou setor" aria-label="Buscar por nome, painel ou setor"></label>
                 <div class="home-filter-selects">
                     <label class="home-select"><span class="home-visually-hidden">Tipo de item</span><select id="homeKindFilter">
-                        <option value="all">Todos os itens</option><option value="chart">Gráficos</option><option value="kpi">KPIs</option><option value="indicator">Indicadores</option>
+                        <option value="all">Todos os itens</option><option value="indicator">Indicadores</option><option value="chart">Gráficos</option><option value="kpi">KPIs</option>
                     </select></label>
                     <label class="home-select"><span class="home-visually-hidden">Filtrar por setor</span><select id="homeSectorFilter"><option value="">Todos os setores</option></select></label>
                     <label class="home-select"><span class="home-visually-hidden">Filtrar por situação</span><select id="homeStatusFilter">
@@ -867,7 +945,6 @@
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
-
             <form id="chartConfigForm" onsubmit="saveCustomChart(event)" class="space-y-4">
                 <input type="hidden" id="chartConfigId" value="">
 

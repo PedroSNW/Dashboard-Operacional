@@ -2,6 +2,7 @@
     const calendar = new Intl.DateTimeFormat('en', {timeZone:'America/Sao_Paulo', year:'numeric', month:'numeric'});
     const numeric = value => (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) &&
         Number.isFinite(Number(value)) ? Number(value) : null;
+    const normalize = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
     function periods(labels, now = new Date(), includeFuture = false) {
         const parts = Object.fromEntries(calendar.formatToParts(now).map(part => [part.type, part.value]));
@@ -22,6 +23,73 @@
             occurrences.set(base, ordinal + 1);
             return {item, index, key:JSON.stringify([base, ordinal]), values:read(item)};
         });
+    }
+
+    function pickBestMatch(catalog, used, rules) {
+        for (const rule of rules) {
+            const found = catalog.find(entry => {
+                if (used.has(entry.key)) return false;
+                const name = normalize(entry.item.indicador);
+                const sector = normalize(entry.item.setor);
+                return rule(name, sector);
+            });
+            if (found) {
+                used.add(found.key);
+                return found;
+            }
+        }
+        return null;
+    }
+
+    function curatedGroups(catalog, points, position) {
+        const used = new Set();
+        const toCard = indicator => ({
+            key: indicator.key,
+            kind: 'indicator',
+            indicator,
+            panels: new Set(),
+            title: indicator.item.indicador,
+        });
+
+        // Grupo 1: Segurança & Risco Viário (4 solicitados + 2 complementares)
+        const safetySpecs = [
+            [n => n.includes('total de acidentes') && n.includes('mensal'), n => n.includes('total de acidentes')],
+            [n => n.includes('acidentes com culpa') && n.includes('mensal'), n => n.includes('acidentes com culpa')],
+            [n => n.includes('media geral score'), n => n.includes('score')],
+            [n => n.includes('km') && n.includes('rodados'), n => n.includes('quilometros rodados')],
+            [n => n.includes('acidente') && n.includes('milhao'), n => n.includes('taxa de acidentes')],
+            [n => n.includes('velocidade'), n => n.includes('telemetria'), n => n.includes('treinamento')],
+        ];
+
+        // Grupo 2: Frota, Custos & Infrações (5 solicitados + 1 complementar)
+        const fleetSpecs = [
+            [n => n.includes('veiculos ativos') && n.includes('cavalo'), n => n.includes('cavalos mecanicos')],
+            [n => n.includes('veiculos ativos') && n.includes('semirreboque'), n => n.includes('semirreboques')],
+            [n => n === 'prejuizo' || n.startsWith('prejuizo'), n => n.includes('prejuizo')],
+            [n => n.includes('autuacoes tratadas'), n => n.includes('autuacoes')],
+            [n => n.includes('40%') && n.includes('multa'), n => n.includes('multas pagas')],
+            [n => n.includes('document'), n => n.includes('multa'), n => n.includes('frota')],
+        ];
+
+        const safety = safetySpecs.map(rules => pickBestMatch(catalog, used, rules)).filter(Boolean);
+        const fleet = fleetSpecs.map(rules => pickBestMatch(catalog, used, rules)).filter(Boolean);
+
+        const validCandidates = catalog.filter(entry => !used.has(entry.key) && numeric(entry.values[points[position]?.index]) !== null);
+        while (safety.length < 6 && validCandidates.length) {
+            const next = validCandidates.shift();
+            used.add(next.key);
+            safety.push(next);
+        }
+        while (fleet.length < 6 && validCandidates.length) {
+            const next = validCandidates.shift();
+            used.add(next.key);
+            fleet.push(next);
+        }
+
+        return {
+            safety: safety.map(toCard),
+            fleet: fleet.map(toCard),
+        };
     }
 
     function rotation(catalog, dashboards, customCharts, kpis, defaultConfig, indexOf) {
@@ -51,11 +119,11 @@
         for (const kpi of kpis) register('kpi', kpi.id);
         const saved = [...items.values()];
         return [
-            ...saved.filter(entry => entry.kind === 'chart'),
-            ...saved.filter(entry => entry.kind === 'kpi'),
             ...catalog.map(indicator => ({
                 key:indicator.key, kind:'indicator', indicator, panels:new Set(), title:indicator.item.indicador,
             })),
+            ...saved.filter(entry => entry.kind === 'chart'),
+            ...saved.filter(entry => entry.kind === 'kpi'),
         ];
     }
 
@@ -101,5 +169,5 @@
             b.recorded - a.recorded || b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'))};
     }
 
-    window.WorkspaceHomeData = {numeric, periods, entries, rotation, evaluation, series, summarize};
+    window.WorkspaceHomeData = {numeric, periods, entries, curatedGroups, rotation, evaluation, series, summarize};
 })();
