@@ -1,6 +1,5 @@
 (() => {
     const model = globalThis.OnePageModel;
-    const {muted,border,ink} = model.palette;
     const brand = 'report-logo-dgranel.png';
     const fontString = (size,font,bold) => (bold ? 'bold ' : '')+size+'px '+font+', Arial, sans-serif';
     let metrics, pdfLibrary;
@@ -44,7 +43,8 @@
                 model.valueText(s.values[i],chart.format)).join(', ')).join('; ');
     }
 
-    function paintChart(ctx,box,font) {
+    function paintChart(ctx,box,font,theme = model.palette) {
+        const {muted,border,ink,grid} = theme;
         const {chart,x,y,w,h} = box;
         const {type,labels,series,format,showValues} = chart;
         const line = (points,color,width = 1,dash = []) => {
@@ -95,7 +95,7 @@
 
         for (const v of ticks) {
             const n = valuePos(v);
-            line(horizontal ? [[n,top],[n,bottom]] : [[left,n],[right,n]],Math.abs(v) < spacing/100 ? muted : border);
+            line(horizontal ? [[n,top],[n,bottom]] : [[left,n],[right,n]],Math.abs(v) < spacing/100 ? muted : grid);
             caption(formatValue(v,axisDecimals),horizontal ? n : left-7,horizontal ? bottom+15 : n,horizontal ? 'center' : 'right');
         }
         labels.forEach((label,i) => {
@@ -147,6 +147,12 @@
         ctx.restore();
     }
 
+    function roundPath(ctx,x,y,w,h,r) {
+        const k = Math.min(r,w/2,h/2);
+        ctx.beginPath();ctx.moveTo(x+k,y);ctx.arcTo(x+w,y,x+w,y+h,k);ctx.arcTo(x+w,y+h,x,y+h,k);
+        ctx.arcTo(x,y+h,x,y,k);ctx.arcTo(x,y,x+w,y,k);ctx.closePath();
+    }
+
     function paintText(ctx,item,font) {
         ctx.fillStyle = item.color;ctx.font = fontString(item.size,font,item.bold);
         ctx.textBaseline = 'top';ctx.textAlign = 'left';
@@ -169,10 +175,15 @@
         for (const item of scene.items) {
             const {x,y,w,h} = item;
             if (item.kind === 'rect') {
-                ctx.fillStyle = item.fill;ctx.fillRect(x,y,w,h);
-                if (item.stroke) {ctx.strokeStyle = item.stroke;ctx.strokeRect(x+0.5,y+0.5,w-1,h-1);}
+                if (item.r) {
+                    roundPath(ctx,x,y,w,h,item.r);ctx.fillStyle = item.fill;ctx.fill();
+                    if (item.stroke) {roundPath(ctx,x+0.5,y+0.5,w-1,h-1,item.r);ctx.strokeStyle = item.stroke;ctx.lineWidth = 1;ctx.stroke();}
+                } else {
+                    ctx.fillStyle = item.fill;ctx.fillRect(x,y,w,h);
+                    if (item.stroke) {ctx.strokeStyle = item.stroke;ctx.strokeRect(x+0.5,y+0.5,w-1,h-1);}
+                }
             } else if (item.kind === 'text') paintText(ctx,item,scene.font);
-            else if (item.kind === 'chart') paintChart(ctx,item,scene.font);
+            else if (item.kind === 'chart') paintChart(ctx,item,scene.font,scene.theme);
             else if (item.kind === 'image') {
                 if (item.backdrop) {ctx.fillStyle = '#FFFFFF';ctx.fillRect(x,y,w,h);}
                 const image = images[next++], b = imageBounds(item,image);
@@ -182,7 +193,7 @@
         return canvas;
     }
 
-    function preview(scene,host,zoom) {
+    function preview(scene,host,zoom,onTile,openKeys = []) {
         const {width,height} = scene.format;
         const stage = document.createElement('div'), shell = document.createElement('div');
         stage.className = 'op-paper'; shell.className = 'op-paper-shell';
@@ -193,6 +204,7 @@
             let el = document.createElement('div');
             if (kind === 'rect') {
                 el.style.background = item.fill;
+                if (item.r) el.style.borderRadius = item.r+'px';
                 if (item.stroke) el.style.boxShadow = 'inset 0 0 0 1px '+item.stroke;
             } else if (kind === 'text') {
                 el.textContent = item.text;
@@ -201,7 +213,7 @@
                 Object.assign(el.style,{color:item.color,fontSize:item.size+'px',fontWeight:item.bold ? '700' : '400'});
             } else if (kind === 'chart') {
                 const {canvas,ctx} = makeCanvas(w,h,1.5);
-                paintChart(ctx,{...item,x:0,y:0},scene.font);
+                paintChart(ctx,{...item,x:0,y:0},scene.font,scene.theme);
                 canvas.setAttribute('role','img');canvas.setAttribute('aria-label',chartSummary(item.chart));
                 el = canvas;
             } else if (kind === 'image') {
@@ -215,6 +227,18 @@
             }
             Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
             stage.append(el);
+        }
+        if (onTile) for (const tile of scene.tiles ?? []) {
+            const hit = document.createElement('button');
+            hit.type = 'button';hit.className = 'op-tile-hit';hit.dataset.key = tile.key;
+            const open = openKeys.includes(tile.key);
+            hit.setAttribute('aria-pressed',String(open));
+            hit.setAttribute('aria-label',(open ? 'Fechar' : 'Abrir') + ' gráfico: ' + tile.name);
+            hit.title = (open ? 'Fechar' : 'Abrir') + ' gráfico';
+            Object.assign(hit.style,{left:tile.x+'px',top:tile.y+'px',width:tile.w+'px',height:tile.h+'px',borderRadius:'12px'});
+            hit.style.setProperty('--op-accent',scene.theme.accent);
+            hit.onclick = () => onTile(tile.key);
+            stage.append(hit);
         }
         shell.append(stage);
         const resize = () => {

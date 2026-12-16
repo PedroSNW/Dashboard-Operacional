@@ -9,10 +9,20 @@
         line:'Linha', area:'Área', stackedArea:'Área empilhada', horizontal:'Barras horizontais',
         stackedHorizontal:'Barras empilhadas', stackedBar:'Colunas empilhadas', bar:'Colunas', donut:'Rosca', combo:'Colunas e linhas',
     };
-    const palette = {navy:'#102846', yellow:'#F2C442', ink:'#192D47', muted:'#475A70',
-        border:'#CCD7E3', panel:'#F3F6FA', good:'#176445', bad:'#A1252C', alert:'#7A5200'};
-    const accents = {blue:'#18558B', teal:'#067064', amber:'#936007', rose:'#9C3151'};
-    const seriesColors = ['#18558B','#00766E','#9C3151','#87631B'];
+    // Cores do design do site (tokens --ds-*), nos temas claro e escuro.
+    const themes = {
+        light:{bg:'#FAFAFA',surface:'#FFFFFF',border:'#E5E7EB',grid:'#E9E9EE',rest:'#D4D4DB',ink:'#19191D',muted:'#52525B',
+            good:'#22644C',bad:'#A0364B',alert:'#78521A',target:'#B7791F',series:['#5E6AD2','#1F8F7A','#C2415D','#B7791F']},
+        dark:{bg:'#0A0A0A',surface:'#111111',border:'#262626',grid:'#29292F',rest:'#3A3A42',ink:'#F4F4F5',muted:'#BDBDC5',
+            good:'#91C9AA',bad:'#F1A1AD',alert:'#D8B274',target:'#D8B274',series:['#A9B0FF','#6FD6C0','#F2A6B3','#E5C07B']},
+    };
+    const accents = {indigo:{light:'#5E6AD2',dark:'#A9B0FF'},blue:{light:'#18558B',dark:'#7DB7F0'},
+        teal:{light:'#067064',dark:'#6FD6C0'},amber:{light:'#936007',dark:'#E5C07B'},rose:{light:'#9C3151',dark:'#F2A6B3'}};
+    function paletteFor(page = {}) {
+        const mode = page.theme === 'dark' ? 'dark' : 'light';
+        return {...themes[mode],mode,accent:(accents[page.accent] || accents.indigo)[mode]};
+    }
+    const palette = paletteFor();
     const monthNames = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
     const numeric = value => Number.isFinite(value) ? value : null;
     const formatters = new Map();
@@ -103,7 +113,7 @@
         return sign + valueText(item.delta,item.format);
     }
 
-    function chartData(block, rows, color, issues) {
+    function chartData(block, rows, color, issues, palette) {
         const type = Object.hasOwn(chartTypes,block.chart) ? block.chart : 'line';
         const first = rows[0];
         const labels = first.series.map(p => p.label);
@@ -117,7 +127,7 @@
             issues.push('O gráfico combinado precisa de duas séries ou de uma meta cadastrada.');
         }
         const format = {...first.format,precision:Math.max(...rows.map(r => r.format.precision))};
-        const colors = [color,...seriesColors.filter(c => c !== color)].slice(0,4);
+        const colors = [color,...palette.series.filter(c => c !== color)].slice(0,4);
         const series = rows.slice(0,4).map((r,index) => ({
             name:r.name, values:r.series.map(p => p.raw), color:colors[index],
             kind:type === 'combo' ? (index ? 'line' : 'bar') : type,
@@ -130,7 +140,7 @@
                 if (values[0] !== null && values[0] <= total) {
                     values.push(total-values[0]);
                     labels.splice(0,1,'Realizado','Restante até 100%');
-                    colors[1] = '#A8B7C7';
+                    colors[1] = palette.rest;
                 }
             }
             if (labels.length < 2 || values.some(v => v === null || v < 0) || !Number.isFinite(values.reduce((a,b) => a+b,0)) || !values.some(v => v > 0)) {
@@ -145,7 +155,7 @@
             rows.slice(0,4).forEach((row,index) => {
                 if (row.target === null) return;
                 series.push({name:rows.length === 1 ? 'Meta' : 'Meta · ' + row.name,
-                    values:labels.map(() => row.target), color:rows.length === 1 ? '#87631B' : colors[index],
+                    values:labels.map(() => row.target), color:rows.length === 1 ? palette.target : colors[index],
                     kind:type === 'horizontal' ? 'horizontal' : 'line', target:true});
             });
         }
@@ -190,10 +200,10 @@
         const format = formats[page.orientation] || formats.landscape;
         const {width,height} = format;
         const font = fonts.includes(page.font) ? page.font : fonts[0];
-        const accent = accents[page.accent] || accents.blue;
-        const scene = {format,font,items:[],issues:[],indicators:[],charts:[],title:clean(page.title) || 'One Page Report'};
+        const palette = paletteFor(page), accent = palette.accent;
+        const scene = {format,font,theme:palette,items:[],issues:[],indicators:[],charts:[],tiles:[],title:clean(page.title) || 'One Page Report'};
         const {items,issues} = scene;
-        const rect = (x,y,w,h,fill,stroke) => items.push({kind:'rect',x,y,w,h,fill,stroke});
+        const rect = (x,y,w,h,fill,stroke,r) => items.push({kind:'rect',x,y,w,h,fill,stroke,...(r ? {r} : {})});
         const text = (copy,x,y,w,h,size,options = {}) => {
             const full = clean(copy);
             if (!full) return;
@@ -246,29 +256,32 @@
                         reports.push({...row,title:'',showTarget:block.target,showComparison:true,fromChart:true});
                     }
                 }
-                const chart = chartData(block,rows,accent,issues);
+                const chart = chartData(block,rows,accent,issues,palette);
                 if (chart) scene.charts.push(chart);
             }
         }
         scene.indicators = reports.filter(r => !r.fromChart || !reports.some(other => !other.fromChart && other.key === r.key && other.current.index === r.current.index));
         const rows = scene.indicators;
         if (rows.length > 12) issues.push('Selecione até 12 resultados para a grade de indicadores.');
-        if (scene.charts.length > 3) issues.push('Selecione até três gráficos por One Page.');
+        if (scene.charts.length > 4) issues.push('Selecione até quatro gráficos por One Page.');
         const sectors = [...new Set(rows.map(r => r.sector).filter(Boolean))];
         const range = pagePoints.length ? pagePoints[0].label + (pagePoints.length > 1 ? ' a ' + pagePoints.at(-1).label : '') : 'Competência indisponível';
         const margin = 32, gap = 18, available = width - margin*2;
-        rect(0,0,width,height,'#FFFFFF');
-        rect(0,0,width,112,palette.navy);
-        rect(0,112,width,6,palette.yellow);
-        text('One Page Report',margin,12,355,51,43,{bold:true,color:'#FFFFFF'});
-        text(range,margin,71,355,30,23,{bold:true,color:palette.yellow});
-        const headingWidth = width-414-(page.programLogo ? 420 : 275);
-        text(scene.title,414,15,headingWidth,47,39,{bold:true,color:'#FFFFFF',guard:'Encurte o título da página.'});
-        text(clean(page.subtitle) || (sectors.length === 1 ? sectors[0] : 'Segurança Viária'),414,70,headingWidth,29,23,
-            {color:'#E5EEF6',guard:'Encurte o nome do setor ou programa.'});
-        rect(width-254,14,222,83,'#FFFFFF');
+        rect(0,0,width,height,palette.bg);
+        const titleX = margin+24, logoX = page.programLogo ? width-411 : width-254;
+        const headingWidth = logoX-20-titleX;
+        rect(margin,12,8,90,palette.accent,undefined,4);
+        text('ONE PAGE REPORT',titleX,9,420,24,17,{bold:true,color:palette.accent});
+        text(scene.title,titleX,33,headingWidth,50,40,{bold:true,guard:'Encurte o título da página.'});
+        text((clean(page.subtitle) || (sectors.length === 1 ? sectors[0] : 'Segurança Viária')) + '  ·  ' + range,titleX,82,headingWidth,28,22,
+            {color:palette.muted,guard:'Encurte o nome do setor ou programa.'});
+        rect(width-254,14,222,83,'#FFFFFF',palette.border,14);
         items.push({kind:'image',x:width-247,y:19,w:208,h:73,role:'brand'});
-        if (page.programLogo) items.push({kind:'image',x:width-405,y:19,w:143,h:73,role:'program',src:page.programLogo,backdrop:true});
+        if (page.programLogo) {
+            rect(width-411,14,155,83,'#FFFFFF',palette.border,14);
+            items.push({kind:'image',x:width-405,y:19,w:143,h:73,role:'program',src:page.programLogo,backdrop:true});
+        }
+        rect(0,118,width,1,palette.border);
 
         const bodyY = 139, footerY = 921, bodyH = footerY-bodyY-gap;
         const shown = rows.slice(0,12);
@@ -351,10 +364,11 @@
         shown.forEach((row,index) => {
             const x = margin + (tileW+12)*(index%cols);
             const y = bodyY + (tileH+12)*Math.floor(index/cols);
-            const pad = tileH < 145 ? 10 : 14, vertical = tileH < 145 ? 5 : 10;
+            const pad = (tileH < 145 ? 10 : 14)+6, vertical = tileH < 145 ? 5 : 10;
             const inner = tileW-pad*2, color = palette[row.status];
-            rect(x,y,tileW,tileH,palette.panel,palette.border);
-            rect(x,y,5,tileH,row.status === 'muted' ? palette.border : color);
+            rect(x,y,tileW,tileH,palette.surface,palette.border,12);
+            scene.tiles.push({key:row.key,name:row.title || compactTitle(row.name),x,y,w:tileW,h:tileH});
+            rect(x+10,y+vertical+2,4,tileH-vertical*2-4,row.status === 'muted' ? palette.border : color,undefined,2);
             const fitted = fitCard(row,inner,tileH-vertical*2);
             if (!fitted) {
                 issues.push('O indicador “'+(row.title || compactTitle(row.name))+'” não cabe com todos os detalhes. Use 16:9, reduza os detalhes opcionais ou separe o recorte.');
@@ -371,14 +385,14 @@
         if (!shown.length) text('Adicione indicadores ou gráficos para montar o relatório.',margin,185,available,60,30,{color:palette.muted});
 
         const rightX = margin+leftW+gap, rightW = available-leftW-gap;
-        const charts = scene.charts.slice(0,3);
+        const charts = scene.charts.slice(0,4);
         const donutOnly = charts.every(c => c.type === 'donut');
         const largeIndex = charts.length === 3
             ? charts.reduce((best,c,i) => c.type !== 'donut' && (charts[best].type === 'donut' || c.labels.length >= charts[best].labels.length) ? i : best,0)
             : -1;
         const top = charts.filter((_,i) => i !== largeIndex);
         function placeChart(chart,x,y,w,h) {
-            rect(x,y,w,h,'#FFFFFF',palette.border);
+            rect(x,y,w,h,palette.surface,palette.border,14);
             const unit = chart.format.unit;
             const heading = chart.title + (unit && unit !== 'Qtd' ? ' · ' + unit : '');
             text(heading,x+16,y+12,w-32,36,25,{bold:true});
@@ -405,6 +419,10 @@
             });
         }
         if (charts.length === 1) placeChart(charts[0],rightX,bodyY,rightW,bodyH);
+        else if (charts.length === 4) {
+            const w = (rightW-gap)/2, h = (bodyH-gap)/2;
+            charts.forEach((chart,i) => placeChart(chart,rightX+(i%2)*(w+gap),bodyY+Math.floor(i/2)*(h+gap),w,h));
+        }
         else if (charts.length === 2 && !donutOnly && charts.every(c => c.type !== 'donut')) {
             const h = (bodyH-gap)/2;
             charts.forEach((chart,i) => placeChart(chart,rightX,bodyY+i*(h+gap),rightW,h));
@@ -427,9 +445,9 @@
         [[margin,'PONTOS DE ATENÇÃO',attention,notes.attention,''],
             [margin+footerW+gap,'METAS E AÇÕES',registered ? 'Metas cadastradas · '+registered : '',notes.actions,aiLines.actions]]
             .forEach(([x,label,summary,manual,analysis]) => {
-                rect(x,footerY,footerW,127,palette.panel,palette.border);
-                rect(x,footerY,footerW,5,palette.yellow);
-                text(label,x+15,footerY+12,footerW-30,30,23,{bold:true,color:palette.navy});
+                rect(x,footerY,footerW,127,palette.surface,palette.border,14);
+                rect(x+16,footerY+20,12,12,palette.accent,undefined,6);
+                text(label,x+38,footerY+12,footerW-53,30,23,{bold:true});
                 const content = [summary,...manual,analysis].filter(Boolean).join(' • ');
                 text(content || '—',x+15,footerY+47,footerW-30,70,18,{lines:3,
                     guard:manual.length ? 'Encurte os textos do rodapé para caberem em até três linhas por bloco.' : undefined});
@@ -453,6 +471,6 @@
         return outputs;
     }
 
-    globalThis.OnePageModel = {formats,fonts,chartTypes,palette,valueText,decimalCount,officeFormat,competency,period,canonical,build};
+    globalThis.OnePageModel = {formats,fonts,chartTypes,palette,paletteFor,valueText,decimalCount,officeFormat,competency,period,canonical,build};
 })();
 

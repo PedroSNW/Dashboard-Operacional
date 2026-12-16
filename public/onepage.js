@@ -53,7 +53,7 @@
     const storagePrefix = () => 'dgranel.onepage.v1.' + owner + '.';
     function newPage() {
         const year = getDashboardMonthLabels().filter(label => source.months.includes(label));
-        return {version:1,id:crypto.randomUUID(),title:'Indicadores de Segurança Viária',subtitle:'',accent:'blue',font:'Arial',
+        return {version:1,id:crypto.randomUUID(),title:'Indicadores de Segurança Viária',subtitle:'',accent:'indigo',theme:'site',font:'Arial',
             orientation:'landscape',start:year[0] ?? '',end:year.at(-1) ?? '',blocks:[],updated:0};
     }
 
@@ -197,7 +197,8 @@
                 change(page,'orientation',value,true);
                 $('opOrientation')?.focus();
             },'opOrientation'),
-            field('Estilo',page.accent,update('accent'),{choices:[['blue','Institucional'],['teal','Verde'],['amber','Âmbar'],['rose','Vinho']]}),
+            field('Tema',page.theme || 'site',update('theme'),{choices:[['site','Igual ao site'],['light','Claro'],['dark','Escuro']]}),
+            field('Cor de destaque',page.accent,update('accent'),{choices:[['indigo','Índigo (padrão do site)'],['blue','Azul'],['teal','Verde'],['amber','Âmbar'],['rose','Vinho']]}),
             field('Fonte',page.font || 'Arial',update('font'),{choices:fonts.map(font => [font,font])}),
             node('p', source.months.length ? 'Período padrão dos blocos de dados' : 'Dados sincronizados indisponíveis.', 'op-field-hint'),
             dateFields(page,months,['Primeira competência','Última competência']),
@@ -360,15 +361,56 @@
         inspector.append(actions);
     }
 
+    // "Igual ao site" acompanha o tema claro/escuro escolhido no site.
     function scene() {
-        return OnePageModel.build(page,source,OnePageRender.measure);
+        const theme = page.theme === 'light' || page.theme === 'dark' ? page.theme
+            : document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+        return OnePageModel.build({...page,theme},source,OnePageRender.measure);
+    }
+
+    // Os gráficos abertos são os blocos de gráfico da página; por isso PDF e PowerPoint
+    // exportam exatamente o que está aberto na prévia.
+    const maxCharts = 4;
+    let pendingFocus;
+    const chartBlocks = () => page.blocks.filter(b => b.type === 'chart');
+    const openKeys = () => chartBlocks().map(b => b.indicator);
+
+    // Garante que o indicador continue com card na página mesmo depois de fechar o gráfico.
+    function keepCard(key) {
+        if (page.blocks.some(b => (b.type === 'kpi' && b.indicator === key) || (b.type === 'table' && b.indicators.includes(key)))) return;
+        let list = page.blocks.find(b => b.type === 'table');
+        if (!list) {list = {...newBlock('table'),indicators:[]};page.blocks.unshift(list);}
+        list.indicators.push(key);
+    }
+
+    function toggleChart(key) {
+        const open = chartBlocks().find(b => b.indicator === key);
+        keepCard(key);
+        if (open) page.blocks = page.blocks.filter(b => b !== open);
+        else {
+            const charts = chartBlocks();
+            // Com 4 abertos, o gráfico mais antigo cede lugar ao novo.
+            if (charts.length >= maxCharts) page.blocks = page.blocks.filter(b => b !== charts[0]);
+            page.blocks.push({...newBlock('chart'),indicator:key,chart:'line'});
+        }
+        if (!page.blocks.some(b => b.id === selected)) selected = page.blocks[0]?.id;
+        pendingFocus = key;
+        persist();
+        renderEditor();
+        schedulePreview();
     }
 
     function drawPreview(model) {
         const issues = $('opLayoutStatus');
         issues.textContent = model.issues.join(' ');
-        OnePageRender.preview(model,$('opPreview'),zoom);
-        if ($('opPresentation').open) OnePageRender.preview(model,$('opPresentationPage'),presentationZoom);
+        const open = openKeys();
+        OnePageRender.preview(model,$('opPreview'),zoom,toggleChart,open);
+        if ($('opPresentation').open) OnePageRender.preview(model,$('opPresentationPage'),presentationZoom,toggleChart,open);
+        if (pendingFocus) {
+            const host = $('opPresentation').open ? $('opPresentationPage') : $('opPreview');
+            host.querySelector('.op-tile-hit[data-key="' + CSS.escape(pendingFocus) + '"]')?.focus();
+            pendingFocus = undefined;
+        }
     }
 
     function schedulePreview() {
@@ -627,6 +669,8 @@
                 drawPreview(scene());
             };
         }
+        new MutationObserver(() => {if (page && (!page.theme || page.theme === 'site')) schedulePreview();})
+            .observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
         $('opAiOpen').onclick = openAI;
         $('opPptx').onclick = () => exportReport('editable');
         $('opFidelity').onclick = () => exportReport('fidelity');

@@ -201,7 +201,7 @@
         return {...box,data:canvas.toDataURL('image/png')};
     }
 
-    function addNativeChart(pptx,slide,item,box,font,toPoint) {
+    function addNativeChart(pptx,slide,item,box,font,toPoint,theme) {
         const {chart} = item;
         const {officeFormat,decimalCount} = window.OnePageModel;
         const format = officeFormat(chart.format,chart.labelDecimals ?? chart.format.precision);
@@ -212,10 +212,11 @@
             showValue:chart.showValues && chart.type !== 'donut',displayBlanksAs:'gap',
             catAxisLabelFontFace:font,valAxisLabelFontFace:font,legendFontFace:font,dataLabelFontFace:font,
             catAxisLabelFontSize:fontSize,valAxisLabelFontSize:fontSize,legendFontSize:fontSize,dataLabelFontSize:fontSize,
-            catAxisLabelColor:'475A70',valAxisLabelColor:'475A70',dataLabelColor:'192D47',
+            catAxisLabelColor:hex(theme.muted),valAxisLabelColor:hex(theme.muted),dataLabelColor:hex(theme.ink),
+            plotArea:{fill:{color:hex(theme.surface)}},chartArea:{fill:{color:hex(theme.surface)}},
             dataLabelFormatCode:format,valAxisLabelFormatCode:axisFormat,chartColors:chart.colors.map(hex),
             catAxisLabelFrequency:Math.max(1,Math.ceil(chart.labels.length/Math.max(1,Math.floor(item.w/105)))),
-            valGridLine:{color:'CCD7E3',size:0.6},lineSize:1.7,lineDataSymbol:'circle',lineDataSymbolSize:3,
+            valGridLine:{color:hex(theme.grid),size:0.6},lineSize:1.7,lineDataSymbol:'circle',lineDataSymbolSize:3,
             barDir:['horizontal','stackedHorizontal'].includes(chart.type) ? 'bar' : 'col',
             catAxisLabelPos:'low',catAxisOrientation:['horizontal','stackedHorizontal'].includes(chart.type) ? 'maxMin' : 'minMax',
             showMarker:false,
@@ -260,6 +261,7 @@
         pptx.lang = 'pt-BR';
         pptx.theme = {headFontFace:scene.font,bodyFontFace:scene.font,lang:'pt-BR'};
         const slide = pptx.addSlide();
+        slide.background = {color:hex(scene.theme.bg)};
         const scale = inches/width;
         const toPoint = px => px*scale*72;
         const bounds = ({x,y,w,h}) => ({x:x*scale,y:y*scale,w:w*scale,h:h*scale});
@@ -269,8 +271,9 @@
         } else {
             for (const item of scene.items) {
                 const box = bounds(item);
-                if (item.kind === 'rect') slide.addShape(pptx.ShapeType.rect,{
+                if (item.kind === 'rect') slide.addShape(item.r ? pptx.ShapeType.roundRect : pptx.ShapeType.rect,{
                     ...box,fill:{color:hex(item.fill)},line:item.stroke ? {color:hex(item.stroke),width:0.5} : {transparency:100},
+                    ...(item.r ? {rectRadius:item.r*scale} : {}),
                 });
                 else if (item.kind === 'text') slide.addText(xmlText(item.text),{
                     ...box,fontFace:scene.font,fontSize:toPoint(item.size),bold:Boolean(item.bold),color:hex(item.color),
@@ -280,7 +283,7 @@
                     if (item.backdrop) slide.addShape(pptx.ShapeType.rect,{...box,fill:{color:'FFFFFF'},line:{transparency:100}});
                     const img = await imageData(item);
                     slide.addImage({...bounds(img),data:img.data,altText:item.role === 'brand' ? 'D’Granel' : 'Logotipo do programa'});
-                } else if (item.kind === 'chart') addNativeChart(pptx,slide,item,box,scene.font,toPoint);
+                } else if (item.kind === 'chart') addNativeChart(pptx,slide,item,box,scene.font,toPoint,scene.theme);
             }
         }
         const charts = fidelity ? [] : scene.items.filter(i => i.kind === 'chart').map(i => i.chart);

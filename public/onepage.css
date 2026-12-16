@@ -229,6 +229,8 @@
     position: relative;
     overflow: hidden;
     margin-inline: auto;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px var(--ds-border), 0 8px 30px rgb(0 0 0 / 14%);
 }
 .op-paper {
     position: absolute;
@@ -274,3 +276,19 @@
 #view-onepage #opExportStatus[data-state="success"] { color: var(--ds-success, #176445); }
 #view-onepage #opExportDownload { color: var(--ds-brand, #18558b); text-decoration: underline; font-size: 12px; justify-self: start; }
 #view-onepage #opExportDownload[hidden] { display: none !important; }
+
+/* Cards da página clicáveis (apenas na tela; não entram nos arquivos exportados) */
+#view-onepage .op-tile-hit {
+    position: absolute;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    cursor: pointer;
+    transition: background .15s, box-shadow .15s;
+}
+#view-onepage .op-tile-hit:hover:enabled { background: color-mix(in srgb, var(--op-accent, #5E6AD2) 10%, transparent); }
+#view-onepage .op-tile-hit:focus-visible { outline: 4px solid var(--op-accent, #5E6AD2); outline-offset: 2px; }
+#view-onepage .op-tile-hit[aria-pressed="true"] { box-shadow: inset 0 0 0 4px var(--op-accent, #5E6AD2); background: color-mix(in srgb, var(--op-accent, #5E6AD2) 8%, transparent); }
+#view-onepage .op-tile-hit[aria-pressed="true"]:hover:enabled { background: color-mix(in srgb, var(--op-accent, #5E6AD2) 16%, transparent); }
