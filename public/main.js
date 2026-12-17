@@ -2801,6 +2801,12 @@ function fmtVal(val, unit = '') {
     return formatted;
 }
 
+function hasIndicatorTarget(item) {
+    if (!item || item.meta === null || item.meta === undefined || item.meta === '') return false;
+    const numeric = Number(item.meta);
+    return Number.isFinite(numeric) && !(numeric === 0 && item.metaZeroConfirmada !== true);
+}
+
 // RENDERIZAÇÃO DOS KPIS D'GRANEL
 function renderKPIs() {
     const kpiContainer = document.getElementById('kpiContainer');
@@ -2842,7 +2848,7 @@ function renderKPIs() {
             <p class="kpi-monthly"><span class="kpi-delta" data-state="${deltaState}">${Number.isFinite(delta) ? `<span aria-hidden="true">${deltaArrow}</span> ` : ''}${escapeHtml(deltaText)}</span>${Number.isFinite(delta) ? ` <span>vs. ${escapeHtml(monthly.labels[last.idx - 1])}</span>` : ''}</p>
             <div class="kpi-meta">
                 <span class="text-slate-400">Último: ${escapeHtml(last.month)}</span>
-                <span class="text-slate-300">Meta: ${fmtVal(indicator.meta, unit === '%' ? '%' : '')}${unit && unit !== '%' && indicator.meta !== null && indicator.meta !== undefined ? ` ${escapeHtml(unit)}` : ''}</span>
+                ${hasIndicatorTarget(indicator) ? `<span class="text-slate-300">Meta: ${fmtVal(indicator.meta, unit === '%' ? '%' : '')}${unit && unit !== '%' ? ` ${escapeHtml(unit)}` : ''}</span>` : ''}
             </div>
             <div class="kpi-actions">
                 <button type="button" onclick="openKpiModal(${escapeHtml(JSON.stringify(c.id))})" title="Editar KPI" aria-label="Editar KPI" class="visual-button-ghost"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
@@ -3354,7 +3360,7 @@ function renderTable() {
             </td>
             <td class="py-2.5 px-3 font-medium text-slate-400 text-[11px]">${escapeHtml(item.setor)}</td>
             <td data-indicator-field="indicador" title="${escapeHtml(getIndicatorTooltip(item.indicador))}" class="py-2.5 px-3 font-semibold text-white text-[11px]">${escapeHtml(item.indicador)}</td>
-            <td data-indicator-field="meta" class="py-2.5 px-2 text-center font-mono text-slate-400 text-[11px]">${item.meta !== null ? escapeHtml(fmtVal(item.meta, item.und)) : '-'}</td>
+            <td data-indicator-field="meta" class="py-2.5 px-2 text-center font-mono text-slate-400 text-[11px]">${hasIndicatorTarget(item) ? escapeHtml(fmtVal(item.meta, item.und)) : '-'}</td>
             <td class="py-2.5 px-2 text-center text-slate-400 text-[11px]">${escapeHtml(item.und)}</td>
             ${valoresTdHtml}
             <td class="py-2.5 px-3 text-right font-mono font-semibold bg-amber-950/20 text-slate-200 text-[11px]">${fmtVal(m.avg, item.und)}</td>
@@ -3376,10 +3382,8 @@ function openDetailModal(index) {
 }
 
 function indicatorGoalAnnotations(item) {
-    const {meta}=item;
-    if ((typeof meta !== 'number' && typeof meta !== 'string') || (typeof meta === 'string' && !meta.trim())) return {};
-    const goal=Number(meta);
-    if (!Number.isFinite(goal)) return {};
+    if (!hasIndicatorTarget(item)) return {};
+    const goal = Number(item.meta);
     const themeColor=token=>getComputedStyle(document.documentElement).getPropertyValue(token).trim();
     return {goal: {
         type: 'line',
@@ -3410,7 +3414,7 @@ function refreshDetailModal(index) {
     document.getElementById('modalDetailSetor').textContent = item.setor;
     document.getElementById('modalDetailTitle').textContent = item.indicador;
     document.getElementById('modalDetailUpdatedAt').textContent = `Última atualização: ${formatIndicatorUpdatedAt(item.ultimaAtualizacao)}`;
-    document.getElementById('modalDetailMeta').textContent = fmtVal(item.meta, item.und);
+    document.getElementById('modalDetailMeta').textContent = hasIndicatorTarget(item) ? fmtVal(item.meta, item.und) : '-';
     document.getElementById('modalDetailLastLabel').textContent = `Último Valor (${m.lastMonth})`;
     document.getElementById('modalDetailLast').textContent = fmtVal(m.last, item.und);
     document.getElementById('modalDetailAvg').textContent = fmtVal(m.avg, item.und);

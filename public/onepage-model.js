@@ -320,7 +320,7 @@
             const hasSeparateUnit = !row.current.missing && f.unit && !['Qtd','%','R$'].includes(f.unit);
             const baseValue = hasSeparateUnit ? valueText(row.current.raw,f,false) : fullValue;
             const meta = [];
-            if (row.showTarget) meta.push(row.target !== null ? 'Meta: '+valueText(row.target,f,!hasSeparateUnit) : row.rawTarget === 0 ? 'Meta zero a confirmar' : 'Sem meta cadastrada');
+            if (row.showTarget && row.target !== null) meta.push('Meta: '+valueText(row.target,f,!hasSeparateUnit));
             if (row.showComparison && row.delta !== null) {
                 const delta = row.delta === 0 ? 'Estável' : (row.delta > 0 ? '+' : '')+valueText(row.delta,f,!hasSeparateUnit && f.unit !== '%')+(f.unit === '%' ? ' p.p.' : '');
                 meta.push('Vs. anterior: '+delta);
@@ -432,43 +432,19 @@
             if (largeIndex >= 0) placeChart(charts[largeIndex],rightX,bodyY+topH+gap,rightW,bodyH-topH-gap);
         }
 
-        const aiLines = analysisLines(page.analysis,rows);
-        const alertRows = rows.filter(r => r.status === 'bad' || r.status === 'alert' || r.current.missing)
-            .sort((a,b) => Number(b === aiLines.priority)-Number(a === aiLines.priority));
-        const attention = alertRows.length ? alertRows.slice(0,2).map(r =>
-            compactText(compactTitle(r.name),42)+' · '+(r.current.missing ? 'Sem dado' : r.status === 'bad' ? 'Meta não atingida' : 'Piora em relação ao mês anterior')).join(' | ')
-            + (alertRows.length > 2 ? ' · +' + (alertRows.length-2) + ' nos cards' : '') : '';
-        const targets = rows.filter(r => r.showTarget && r.target !== null);
-        const registered = targets.length ? targets.slice(0,2).map(r => compactText(compactTitle(r.name),34)+' '+r.targetText).join(' | ')
-            + (targets.length > 2 ? ' · +' + (targets.length-2) + ' nos cards' : '') : '';
         const footerW = (available-gap)/2;
-        [[margin,'PONTOS DE ATENÇÃO',attention,notes.attention,''],
-            [margin+footerW+gap,'METAS E AÇÕES',registered ? 'Metas cadastradas · '+registered : '',notes.actions,aiLines.actions]]
-            .forEach(([x,label,summary,manual,analysis]) => {
+        [[margin,'PONTOS DE ATENÇÃO',notes.attention],
+            [margin+footerW+gap,'METAS E AÇÕES',notes.actions]]
+            .forEach(([x,label,manual]) => {
                 rect(x,footerY,footerW,127,palette.surface,palette.border,14);
                 rect(x+16,footerY+20,12,12,palette.accent,undefined,6);
                 text(label,x+38,footerY+12,footerW-53,30,23,{bold:true});
-                const content = [summary,...manual,analysis].filter(Boolean).join(' • ');
+                const content = manual.filter(Boolean).join(' • ');
                 text(content || '—',x+15,footerY+47,footerW-30,70,18,{lines:3,
                     guard:manual.length ? 'Encurte os textos do rodapé para caberem em até três linhas por bloco.' : undefined});
             });
         scene.issues = [...new Set(issues)];
         return scene;
-    }
-
-    function analysisLines(analysis, rows) {
-        const outputs = {priority:null,actions:''};
-        for (const fact of Array.isArray(analysis) ? analysis : []) {
-            const row = rows.find(r => r.key === fact.key);
-            if (!row) continue;
-            const name = compactText(compactTitle(row.name),42);
-            if (!outputs.priority && (fact.signal === 'missing' && row.current.missing ||
-                fact.signal === 'target' && row.targetGap < 0 || fact.signal === 'trend' && row.trend === -1)) outputs.priority = row;
-            if (!outputs.actions && fact.action === 'verify' && row.current.missing) outputs.actions = 'Ação sugerida · Validar a atualização de '+name;
-            if (!outputs.actions && fact.action === 'investigate' && (row.targetGap < 0 || row.trend === -1)) outputs.actions = 'Ação sugerida · Apurar o desvio de '+name;
-            if (!outputs.actions && fact.action === 'monitor' && !row.current.missing) outputs.actions = 'Ação sugerida · Acompanhar '+name+' na próxima competência';
-        }
-        return outputs;
     }
 
     globalThis.OnePageModel = {formats,fonts,chartTypes,palette,paletteFor,valueText,decimalCount,officeFormat,competency,period,canonical,build};

@@ -93,7 +93,10 @@
     }
 
     function title(p) { return p.title.trim() || 'OnePage sem título'; }
-    function blockTitle(block) { return block.title.trim() || source.items.find(i => i.key === block.indicator)?.name || types[block.type]; }
+    function blockTitle(block) {
+        return block.title.trim() || source.items.find(i => i.key === block.indicator)?.name
+            || ((block.type === 'note' || block.type === 'text') ? block.text.trim() : '') || types[block.type];
+    }
     function selectPage(next) {
         page = next;
         clearExportDownload();
@@ -539,25 +542,23 @@
             if (source.version !== draft.version || result.snapshotUpdatedAt !== draft.version) {
                 throw Error('Atualize os dados do Dashboard e abra novamente a montagem com IA.');
             }
-            const keys = new Map(selectedItems.map(item => [item.id,item.key]));
             const composition = result.composition;
             if (!composition) throw Error('A análise dos indicadores está indisponível.');
-            const analysis = Array.isArray(composition.analysis) ? composition.analysis.filter(f => f && keys.has(f.id))
-                .map(f => ({key:keys.get(f.id),signal:f.signal,action:f.action})) : [];
             const blocks = [{...newBlock('table'),indicators:selectedItems.map(i => i.key)}];
             const historical = selectedItems.filter(item => points.filter(p => Number.isFinite(item.values[p.index])).length >= 2);
             const chartCount = historical.length >= 5 ? 3 : historical.length >= 3 ? 2 : 1;
             historical.slice(0,chartCount).forEach((item,i) => blocks.push({
                 ...newBlock('chart'),indicator:item.key,chart:i === 0 ? 'line' : item.unit === '%' ? 'area' : 'bar',
             }));
+            blocks.push({...newBlock('note'),tone:'attention'}, newBlock('text'));
             $('opAiDialog').close();
             selectPage({...newPage(),orientation:draft.orientation,font:page.font,
-                accent:draft.accent,start:draft.start,end:draft.end,programLogo:page.programLogo,blocks,analysis});
+                accent:draft.accent,start:draft.start,end:draft.end,programLogo:page.programLogo,blocks});
             persist();
             $('opPages').focus();
-            const label = composition.mode === 'ai' && analysis.length
-                ? 'One Page criada com análise da Groq' : 'One Page montada com a base sincronizada';
-            const detail = 'Revise os indicadores e gráficos antes de apresentar.';
+            const label = composition.mode === 'ai'
+                ? 'One Page montada com IA' : 'One Page montada com a base sincronizada';
+            const detail = 'Edite indicadores, gráficos, pontos de atenção e ações nos blocos.';
             window.DGranelPresentation?.toast(label,detail);
         } catch (error) {
             if (aiDraft === draft && $('opAiDialog').open) $('opAiStatus').textContent = error.message;

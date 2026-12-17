@@ -629,9 +629,14 @@
             </section>
         </div>
         <div id="view-onepage" class="page-view hidden">
-            <section class="op-toolbar" aria-labelledby="onePageTitle">
-                <div>
+            <header class="glass-card op-header op-toolbar" aria-labelledby="onePageTitle">
+                <div class="op-header-copy">
+                    <div class="op-eyebrow">
+                        <i class="fa-solid fa-file-powerpoint" aria-hidden="true"></i>
+                        <span>Estúdio Executivo D'Granel</span>
+                    </div>
                     <h2 id="onePageTitle">OnePage</h2>
+                    <p class="op-header-subtitle">Monte apresentações executivas em uma página com indicadores, gráficos e notas editáveis.</p>
                     <p id="opStatus" role="status"></p>
                 </div>
                 <div class="op-toolbar-actions">
@@ -642,7 +647,7 @@
                     <button type="button" id="opPptx" class="op-primary">PowerPoint editável</button>
                     <p id="opFidelityHint" class="op-field-hint">Em imagem, a prévia é preservada e o conteúdo é editado como uma única imagem.</p>
                 </div>
-            </section>
+            </header>
             <div class="op-export-feedback" id="opExportFeedback">
                 <p id="opExportStatus" class="op-field-hint" role="status" aria-live="polite" aria-atomic="true"></p>
                 <a id="opExportDownload" hidden download>Baixar arquivo gerado novamente</a>
@@ -704,7 +709,7 @@
             <dialog id="opAiDialog" class="op-dialog op-ai-dialog" aria-labelledby="opAiTitle">
                 <div class="op-dialog-bar"><h2 id="opAiTitle">Montar OnePage com IA</h2><button type="button" id="opAiCancel">Fechar</button></div>
                 <form id="opAiForm">
-                    <p class="op-field-hint">Escolha até 12 indicadores. O relatório usa a base sincronizada e a Groq sugere pontos para análise.</p>
+                    <p class="op-field-hint">Escolha até 12 indicadores. A IA monta os indicadores e gráficos, enquanto pontos de atenção, metas e ações ficam editáveis nos blocos.</p>
                     <fieldset id="opAiFields"></fieldset>
                     <p id="opAiStatus" role="status"></p>
                     <button type="submit" id="opAiGenerate" class="op-primary">Criar página com IA</button>

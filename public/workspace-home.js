@@ -360,15 +360,14 @@
 
         const indicator = entry.indicator;
         const analysis = data.series(indicator, points, position);
-        const {current, previous, delta, target, direction, unconfirmed} = analysis;
+        const {current, previous, delta, target, direction} = analysis;
         const status = overview.readings.get(indicator.key)?.status ?? 'missing';
         const unit = unitOf(entry);
 
         const topBar = element('div', 'home-entry-top');
         const badgeGroup = element('div', 'home-entry-badges');
         badgeGroup.append(element('span', 'home-sector-pill', sectorOf(indicator.item)));
-        const statusBadge = element('span', 'home-status', status !== 'ineligible' ? statusLabels[status]
-            : unconfirmed ? 'Meta 0 a confirmar' : statusLabels.ineligible);
+        const statusBadge = element('span', 'home-status', statusLabels[status]);
         statusBadge.dataset.tone = statusTones[status];
         badgeGroup.append(statusBadge);
 
@@ -399,8 +398,8 @@
             if (delta !== 0 && comparable) deltaPill.dataset.tone = (direction === 'menor_melhor' ? delta < 0 : delta > 0) ? 'good' : 'attention';
             else deltaPill.dataset.tone = 'neutral';
             reading.append(deltaPill);
-        } else {
-            const metaInfo = element('span', 'home-delta-pill', target != null ? 'Meta: ' + format(target, unit) : 'Sem meta definida');
+        } else if (target != null) {
+            const metaInfo = element('span', 'home-delta-pill', 'Meta: ' + format(target, unit));
             metaInfo.dataset.tone = 'neutral';
             reading.append(metaInfo);
         }

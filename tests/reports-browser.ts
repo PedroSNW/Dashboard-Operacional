@@ -259,6 +259,16 @@ addEventListener('load',async()=>{
         OnePage.reset();
         OnePage.refresh();
         assert(node('opSettings').querySelector('select').value==='landscape','Orientação horizontal não persistiu');
+        assert(node('view-onepage').querySelector('.op-header #onePageTitle'),'Cabeçalho da OnePage ausente');
+        const interactiveTile=preview.querySelector('.op-tile-hit');
+        assert(interactiveTile,'Tile interativo da OnePage ausente');
+        const chartsBeforeTile=preview.querySelectorAll('canvas').length;
+        interactiveTile.click();
+        await tick();
+        assert(preview.querySelectorAll('canvas').length!==chartsBeforeTile,'Sistema interativo de clique no indicador não alterou gráficos');
+        preview.querySelector('.op-tile-hit')?.click();
+        await tick();
+        assert(preview.querySelectorAll('canvas').length===chartsBeforeTile,'Sistema interativo não restaurou gráficos ao fechar');
         node('opAiOpen').click();
         const aiDialog=node('opAiDialog'),aiForm=node('opAiForm'),aiChecks=node('opAiFields').querySelectorAll('.op-indicator-list input');
         assert(aiDialog.open&&aiChecks[0].checked&&!aiChecks[1].checked,'Seleção inicial do assistente');
@@ -270,8 +280,20 @@ addEventListener('load',async()=>{
         await aiForm.onsubmit(new Event('submit'));
         await tick();
         assert(!aiDialog.open&&node('opPages').value!==originalId&&[...node('opPages').options].some(o=>o.value===originalId)&&
-            preview.querySelectorAll('canvas').length===1&&preview.textContent.includes('Ação sugerida'),
-            'Análise da IA não criou uma página editável separada');
+            preview.querySelectorAll('canvas').length===1&&!preview.textContent.includes('Ação sugerida')&&
+            !preview.textContent.includes('Metas cadastradas')&&!preview.textContent.includes('Meta zero a confirmar'),
+            'Análise da IA não criou página editável com rodapé manual');
+        const blockButtons=[...node('opBlocks').querySelectorAll('li button:first-child')];
+        const attentionBtn=blockButtons.find(b=>b.querySelector('span')?.textContent==='Ponto de atenção');
+        const actionBtn=blockButtons.find(b=>b.querySelector('span')?.textContent==='Ação');
+        assert(attentionBtn&&actionBtn,'Blocos editáveis de ponto de atenção e ação ausentes após IA');
+        attentionBtn.click();
+        edit('opInspector','Conteúdo','Ponto manual editado.');
+        actionBtn.click();
+        edit('opInspector','Conteúdo','Ação manual editada.');
+        await tick();
+        assert(preview.textContent.includes('Ponto manual editado.')&&preview.textContent.includes('Ação manual editada.'),
+            'Edição manual de pontos de atenção e ações após IA falhou');
         edit('opSettings','Título','Resultado para a reunião');
         await tick();
         assert(preview.textContent.includes('Resultado para a reunião'),'Página gerada pela IA editável');
