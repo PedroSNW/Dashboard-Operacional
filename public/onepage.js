@@ -638,13 +638,36 @@
             selectPage(pages.values().next().value ?? newPage());
             $('opPages').focus();
         });
+        let hudTimer;
+        const pokeHud = () => {
+            const dialog = $('opPresentation');
+            if (!dialog?.open) return;
+            dialog.dataset.hudActive = 'true';
+            clearTimeout(hudTimer);
+            hudTimer = setTimeout(() => {
+                if (dialog.open && !dialog.querySelector('.op-presentation-hud')?.contains(document.activeElement)) {
+                    delete dialog.dataset.hudActive;
+                }
+            }, 2500);
+        };
         $('opPresent').onclick = () => {
             presentationZoom = 1;
-            $('opPresentation').showModal();
+            $('opPresentationStatus').textContent = '';
+            const dialog = $('opPresentation');
+            dialog.showModal();
+            if (dialog.requestFullscreen && document.fullscreenElement !== dialog) {
+                dialog.requestFullscreen().catch(() => {});
+            }
+            pokeHud();
             drawPreview(scene());
         };
+        for (const type of ['mousemove','pointerdown','keydown','focusin']) {
+            $('opPresentation').addEventListener(type, pokeHud);
+        }
         $('opClose').onclick = () => $('opPresentation').close();
         $('opPresentation').addEventListener('close',() => {
+            clearTimeout(hudTimer);
+            delete $('opPresentation').dataset.hudActive;
             $('opPresentationPage').onePageResize?.disconnect();
             $('opPresentationPage').replaceChildren();
             if (document.fullscreenElement === $('opPresentation')) document.exitFullscreen().catch(() => {});

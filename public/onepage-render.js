@@ -241,12 +241,18 @@
             stage.append(hit);
         }
         shell.append(stage);
+        const isPresentation = host.id === 'opPresentationPage';
+        if (isPresentation) host.style.overflow = zoom > 1 ? 'auto' : 'hidden';
         const resize = () => {
-            const fit = Math.min((host.clientWidth || width)/width,
-                host.id === 'opPresentationPage' ? Math.max(160,innerHeight-115)/height : 1,1);
+            const availW = host.clientWidth || (isPresentation ? innerWidth : width);
+            const availH = isPresentation ? (host.clientHeight || innerHeight) : height;
+            const fit = isPresentation
+                ? Math.min(availW/width, availH/height)
+                : Math.min(availW/width, 1);
             const scale = fit*zoom;
-            shell.style.width = width*scale+'px';
-            shell.style.height = height*scale+'px';
+            const w = width*scale, h = height*scale;
+            shell.style.width = (isPresentation && zoom <= 1 ? Math.floor(w) : w)+'px';
+            shell.style.height = (isPresentation && zoom <= 1 ? Math.floor(h) : h)+'px';
             stage.style.transform = 'scale('+scale+')';
         };
         host.replaceChildren(shell);

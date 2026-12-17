@@ -686,8 +686,8 @@
                 </section>
             </div>
             <dialog id="opPresentation" class="op-dialog" aria-labelledby="opPresentationTitle">
-                <div class="op-dialog-bar">
-                    <h2 id="opPresentationTitle">Apresentação</h2>
+                <div class="op-dialog-bar op-presentation-hud">
+                    <h2 id="opPresentationTitle" class="sr-only">Apresentação</h2>
                     <div class="op-actions">
                         <button type="button" data-op-zoom="-0.25" aria-label="Reduzir apresentação">−</button>
                         <button type="button" data-op-zoom="0">Ajustar à tela</button>
@@ -695,8 +695,8 @@
                         <button type="button" id="opFullscreen">Tela cheia</button>
                         <button type="button" id="opClose">Fechar</button>
                     </div>
+                    <p id="opPresentationStatus" class="op-field-hint" role="status"></p>
                 </div>
-                <p id="opPresentationStatus" class="op-field-hint" role="status"></p>
                 <div id="opPresentationPage" class="op-viewport"></div>
             </dialog>
             <dialog id="opConfirmDelete" class="op-dialog op-confirm" aria-labelledby="opConfirmTitle">
