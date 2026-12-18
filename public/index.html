@@ -5,7 +5,7 @@
     <meta name="google-site-verification" content="ircvyqk4rwH7m8yiF1NCZsCASmjMhBAjjF308aFIvgc">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="theme-preference.js?v=visual-4"></script>
-    <script src="accent-preference.js?v=1"></script>
+    <script src="accent-preference.js?v=2"></script>
     <title>Dashboard DGranel - Sistema Operacional de Segurança Viária</title>
     <meta name="description" content="Painel de controle e monitoramento operacional de segurança viária do sistema DGranel.">
     <link rel="icon" type="image/png" href="dgranel-mark.png">
@@ -26,7 +26,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..600&amp;display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&amp;display=swap">
     <link rel="stylesheet" href="style.css?v=visual-4">
     <link rel="stylesheet" href="workspace-v3.css?v=ux3.2">
     <link rel="stylesheet" href="motion-v3-1.css?v=largura-1">
@@ -35,9 +35,10 @@
         <link rel="stylesheet" href="report-authoring.css?v=analysis">
     <link rel="stylesheet" href="workspace-ui.css?v=layout-2">
     <link rel="stylesheet" href="dashboard-layout.css?v=3">
-    <link rel="stylesheet" href="onepage.css?v=design-20261216">
+    <link rel="stylesheet" href="onepage.css?v=design-v4">
     <link rel="stylesheet" href="workspace-experience.css?v=graficos">
     <link rel="stylesheet" href="workspace-home.css?v=apresentacao-1">
+    <link rel="stylesheet" href="dg-design.css?v=1">
 </head>
 <body class="min-h-screen pb-12 flex flex-col bg-radial-glow antialiased selection:bg-amber-500 selection:text-slate-950">
     <script>document.body.classList.toggle('light-theme',document.documentElement.dataset.theme==='light');</script>
@@ -122,9 +123,9 @@
                         <button id="themeToggleBtn" onclick="toggleTheme(); document.getElementById('headerToolsMenu').removeAttribute('open')" title="Ativar tema claro" aria-label="Ativar tema claro" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-slate-200 transition hover:bg-slate-800"><i id="themeToggleIcon" class="fa-solid fa-sun w-4 text-amber-400" aria-hidden="true"></i><span>Alternar Tema</span></button>
                         <fieldset id="accentPalette" class="accent-palette">
                             <legend>Cor de destaque</legend>
-                            <label><input type="radio" name="accentPalette" value="purple" checked><span>Roxo</span></label>
+                            <label><input type="radio" name="accentPalette" value="blue" checked><span>Azul D'Granel</span></label>
                             <label><input type="radio" name="accentPalette" value="gold"><span>Amarelo</span></label>
-                            <label><input type="radio" name="accentPalette" value="blue"><span>Azul</span></label>
+                            <label><input type="radio" name="accentPalette" value="purple"><span>Roxo</span></label>
                             <label><input type="radio" name="accentPalette" value="red"><span>Vermelho</span></label>
                         </fieldset>
                         <button type="button" id="workspaceDataMenu" aria-haspopup="dialog"><span>Dados e privacidade</span></button>
@@ -1111,13 +1112,14 @@
     <script src="pending-changes.js?v=visual-4"></script>
     <script src="workspace-v3-2.js?v=home-experiencia"></script>
         <script src="report-authoring.js?v=word"></script>
-        <script src="onepage-model.js?v=design-20261216"></script>
+        <script src="onepage-model.js?v=design-v4"></script>
         <script src="onepage-render.js?v=design-20261216"></script>
         <script src="onepage-pptx.js?v=design-20261216"></script>
-        <script src="onepage.js?v=design-20261216"></script>
+        <script src="onepage.js?v=design-v4"></script>
         <script src="workspace-experience.js?v=home-1"></script>
     <script src="workspace-home-data.js?v=panorama-1"></script>
     <script src="workspace-home.js?v=apresentacao-1"></script>
+    <script src="dg-design.js?v=1"></script>
 </body>
 </html>
 

@@ -1,0 +1,124 @@
+/* D'Granel · Design v4 — animações e microinterações (sem dependências).
+   Tudo respeita "reduzir movimento" do sistema e é puramente visual. */
+(() => {
+    'use strict';
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const all = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+    // 1) Barra superior ganha sombra ao rolar
+    const topbar = () => document.querySelector('.v3-topbar');
+    let scrollTick = false;
+    addEventListener('scroll', () => {
+        if (scrollTick) return;
+        scrollTick = true;
+        requestAnimationFrame(() => {
+            topbar()?.classList.toggle('dg-scrolled', scrollY > 8);
+            scrollTick = false;
+        });
+    }, {passive: true});
+
+    // 2) Brilho que acompanha o cursor nos cards
+    const spotlightTargets = '.glass-card, .kpi-card, .home-metric, .home-entry, .home-panel, .workspace-panel';
+    let pointerFrame = 0;
+    document.addEventListener('pointermove', event => {
+        if (event.pointerType === 'touch' || reduce.matches) return;
+        const card = event.target.closest?.(spotlightTargets);
+        if (!card) return;
+        const {clientX, clientY} = event;
+        cancelAnimationFrame(pointerFrame);
+        pointerFrame = requestAnimationFrame(() => {
+            const box = card.getBoundingClientRect();
+            card.style.setProperty('--mx', (clientX - box.left) + 'px');
+            card.style.setProperty('--my', (clientY - box.top) + 'px');
+        });
+    }, {passive: true});
+
+    // 3) Entrada escalonada ao abrir uma tela
+    const revealable = '.kpi-card, .glass-card, .home-banner, .home-metric, .home-panel, .home-entry, .home-dock, .workspace-panel, .v3-metric-grid article, [data-reveal]';
+    function enter(container, limit = 36) {
+        if (reduce.matches || !container) return;
+        const found = all(revealable, container);
+        const set = new Set(found);
+        const outer = found.filter(el => {
+            for (let p = el.parentElement; p && p !== container; p = p.parentElement) if (set.has(p)) return false;
+            return true;
+        }).slice(0, limit);
+        outer.forEach((el, i) => {
+            el.classList.remove('dg-reveal');
+            el.style.setProperty('--i', String(i));
+            void el.offsetWidth;
+            el.classList.add('dg-reveal');
+        });
+        container.classList.add('dg-enter');
+        clearTimeout(container.__dgEnterTimer);
+        container.__dgEnterTimer = setTimeout(() => {
+            container.classList.remove('dg-enter');
+            outer.forEach(el => el.classList.remove('dg-reveal'));
+        }, 2400);
+    }
+    const viewSelector = '.page-view, #dashboardWorkspaceSection';
+    const viewObserver = new MutationObserver(records => {
+        for (const record of records) {
+            const el = record.target;
+            if (!el.matches?.(viewSelector)) continue;
+            const wasHidden = (record.oldValue || '').split(/\s+/).includes('hidden');
+            if (wasHidden && !el.classList.contains('hidden')) requestAnimationFrame(() => enter(el));
+        }
+    });
+
+    // 4) Valores numéricos entram com um efeito visual (o texto nunca é alterado)
+    const counterTargets = '.kpi-value, .home-metric strong, .home-gauge-value strong';
+    const flash = el => {
+        if (reduce.matches || document.hidden) return;
+        el.classList.remove('dg-value-in');
+        void el.offsetWidth;
+        el.classList.add('dg-value-in');
+        el.addEventListener('animationend', () => el.classList.remove('dg-value-in'), {once: true});
+    };
+    const seen = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            seen.unobserve(entry.target);
+            flash(entry.target);
+        }
+    }, {threshold: .35});
+    const track = el => {
+        if (el.__dgTracked) return;
+        el.__dgTracked = true;
+        seen.observe(el);
+    };
+    const contentObserver = new MutationObserver(records => {
+        for (const record of records) {
+            for (const node of record.addedNodes) {
+                if (node.nodeType !== 1) continue;
+                if (node.matches?.(counterTargets)) track(node);
+                all(counterTargets, node).forEach(track);
+            }
+        }
+    });
+
+    // 5) Troca suave de tema e cor
+    let switching;
+    new MutationObserver(() => {
+        document.documentElement.classList.add('dg-switching');
+        clearTimeout(switching);
+        switching = setTimeout(() => document.documentElement.classList.remove('dg-switching'), 500);
+    }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme', 'data-accent']});
+
+    function start() {
+        all(viewSelector).forEach(view => viewObserver.observe(view, {attributes: true, attributeFilter: ['class'], attributeOldValue: true}));
+        const main = document.getElementById('workspaceMain') || document.body;
+        contentObserver.observe(main, {childList: true, subtree: true});
+        all(counterTargets).forEach(track);
+        const stage = document.getElementById('homeStage');
+        if (stage) new MutationObserver(() => {
+            if (stage.__dgBusy) return;
+            stage.__dgBusy = true;
+            requestAnimationFrame(() => {enter(stage);setTimeout(() => {stage.__dgBusy = false;}, 600);});
+        }).observe(stage, {childList: true});
+        const home = document.getElementById('view-home');
+        if (home && !home.classList.contains('hidden')) enter(home);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once: true});
+    else start();
+})();

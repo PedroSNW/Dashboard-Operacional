@@ -1,8 +1,8 @@
 (() => {
-    const storageKey = 'dgranel.accent';
+    const storageKey = 'dgranel.accent.v2';
     const choices = new Set(['purple', 'gold', 'blue', 'red']);
     const root = document.documentElement;
-    const normalize = value => choices.has(value) ? value : 'purple';
+    const normalize = value => choices.has(value) ? value : 'blue';
     let stored;
     try { stored = localStorage.getItem(storageKey); } catch {}
     root.dataset.accent = normalize(stored);

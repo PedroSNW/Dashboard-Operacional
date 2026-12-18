@@ -53,7 +53,7 @@
     const storagePrefix = () => 'dgranel.onepage.v1.' + owner + '.';
     function newPage() {
         const year = getDashboardMonthLabels().filter(label => source.months.includes(label));
-        return {version:1,id:crypto.randomUUID(),title:'Indicadores de Segurança Viária',subtitle:'',accent:'indigo',theme:'site',font:'Arial',
+        return {version:1,id:crypto.randomUUID(),title:'Indicadores de Segurança Viária',subtitle:'',accent:'site',theme:'site',font:'Arial',
             orientation:'landscape',start:year[0] ?? '',end:year.at(-1) ?? '',blocks:[],updated:0};
     }
 
@@ -201,7 +201,7 @@
                 $('opOrientation')?.focus();
             },'opOrientation'),
             field('Tema',page.theme || 'site',update('theme'),{choices:[['site','Igual ao site'],['light','Claro'],['dark','Escuro']]}),
-            field('Cor de destaque',page.accent,update('accent'),{choices:[['indigo','Índigo (padrão do site)'],['blue','Azul'],['teal','Verde'],['amber','Âmbar'],['rose','Vinho']]}),
+            field('Cor de destaque',!page.accent || page.accent === 'indigo' ? 'site' : page.accent,update('accent'),{choices:[['site','Igual ao site'],['blue','Azul D\'Granel'],['amber','Amarelo'],['purple','Roxo'],['rose','Vermelho'],['teal','Verde']]}),
             field('Fonte',page.font || 'Arial',update('font'),{choices:fonts.map(font => [font,font])}),
             node('p', source.months.length ? 'Período padrão dos blocos de dados' : 'Dados sincronizados indisponíveis.', 'op-field-hint'),
             dateFields(page,months,['Primeira competência','Última competência']),
@@ -368,7 +368,7 @@
     function scene() {
         const theme = page.theme === 'light' || page.theme === 'dark' ? page.theme
             : document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-        return OnePageModel.build({...page,theme},source,OnePageRender.measure);
+        return OnePageModel.build({...page,theme,siteAccent:document.documentElement.dataset.accent},source,OnePageRender.measure);
     }
 
     // Os gráficos abertos são os blocos de gráfico da página; por isso PDF e PowerPoint
@@ -693,8 +693,8 @@
                 drawPreview(scene());
             };
         }
-        new MutationObserver(() => {if (page && (!page.theme || page.theme === 'site')) schedulePreview();})
-            .observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+        new MutationObserver(() => {if (page) schedulePreview();})
+            .observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-accent']});
         $('opAiOpen').onclick = openAI;
         $('opPptx').onclick = () => exportReport('editable');
         $('opFidelity').onclick = () => exportReport('fidelity');

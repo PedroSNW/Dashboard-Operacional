@@ -11,16 +11,20 @@
     };
     // Cores do design do site (tokens --ds-*), nos temas claro e escuro.
     const themes = {
-        light:{bg:'#FAFAFA',surface:'#FFFFFF',border:'#E5E7EB',grid:'#E9E9EE',rest:'#D4D4DB',ink:'#19191D',muted:'#52525B',
-            good:'#22644C',bad:'#A0364B',alert:'#78521A',target:'#B7791F',series:['#5E6AD2','#1F8F7A','#C2415D','#B7791F']},
-        dark:{bg:'#0A0A0A',surface:'#111111',border:'#262626',grid:'#29292F',rest:'#3A3A42',ink:'#F4F4F5',muted:'#BDBDC5',
-            good:'#91C9AA',bad:'#F1A1AD',alert:'#D8B274',target:'#D8B274',series:['#A9B0FF','#6FD6C0','#F2A6B3','#E5C07B']},
+        light:{bg:'#F3F6FB',surface:'#FFFFFF',border:'#DCE4F0',grid:'#E3E9F3',rest:'#CFD8E6',ink:'#0E1A2E',muted:'#46556E',
+            good:'#22644C',bad:'#A0364B',alert:'#78521A',target:'#B7791F',series:['#1B64C8','#0A7364','#8A581C','#B82848']},
+        dark:{bg:'#060A14',surface:'#0C1322',border:'#1D2A44',grid:'#1A2540',rest:'#2A3A5C',ink:'#EEF3FB',muted:'#B0BDD2',
+            good:'#91C9AA',bad:'#F1A1AD',alert:'#D8B274',target:'#F2C442',series:['#6BB1FF','#60D2B0','#E1B776','#FF8CA2']},
     };
-    const accents = {indigo:{light:'#5E6AD2',dark:'#A9B0FF'},blue:{light:'#18558B',dark:'#7DB7F0'},
-        teal:{light:'#067064',dark:'#6FD6C0'},amber:{light:'#936007',dark:'#E5C07B'},rose:{light:'#9C3151',dark:'#F2A6B3'}};
+    // Cores de destaque iguais às do site: azul D'Granel (padrão), amarelo, roxo e vermelho.
+    const accents = {blue:{light:'#1B64C8',dark:'#6BB1FF'},amber:{light:'#8A5A00',dark:'#F2C442'},
+        purple:{light:'#5E6AD2',dark:'#A9B0FF'},rose:{light:'#B82848',dark:'#FF8CA2'},teal:{light:'#067064',dark:'#6FD6C0'}};
+    const siteAccents = {blue:'blue',gold:'amber',purple:'purple',red:'rose'};
     function paletteFor(page = {}) {
         const mode = page.theme === 'dark' ? 'dark' : 'light';
-        return {...themes[mode],mode,accent:(accents[page.accent] || accents.indigo)[mode]};
+        // Páginas antigas ("indigo") e novas ("site") acompanham a cor de destaque escolhida no site.
+        const key = !page.accent || page.accent === 'site' || page.accent === 'indigo' ? siteAccents[page.siteAccent] : page.accent;
+        return {...themes[mode],mode,accent:(accents[key] || accents.blue)[mode]};
     }
     const palette = paletteFor();
     const monthNames = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -270,7 +274,8 @@
         rect(0,0,width,height,palette.bg);
         const titleX = margin+24, logoX = page.programLogo ? width-411 : width-254;
         const headingWidth = logoX-20-titleX;
-        rect(margin,12,8,90,palette.accent,undefined,4);
+        rect(margin,12,8,56,palette.accent,undefined,4);
+        rect(margin,72,8,30,'#F2C442',undefined,4);
         text('ONE PAGE REPORT',titleX,9,420,24,17,{bold:true,color:palette.accent});
         text(scene.title,titleX,33,headingWidth,50,40,{bold:true,guard:'Encurte o título da página.'});
         text((clean(page.subtitle) || (sectors.length === 1 ? sectors[0] : 'Segurança Viária')) + '  ·  ' + range,titleX,82,headingWidth,28,22,
