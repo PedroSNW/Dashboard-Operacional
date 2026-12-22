@@ -105,6 +105,39 @@
         switching = setTimeout(() => document.documentElement.classList.remove('dg-switching'), 500);
     }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme', 'data-accent']});
 
+
+    // 6) Gráficos: guia vertical (linhas) e faixa de destaque (barras) sob o cursor
+    function registerChartHover() {
+        if (!window.Chart || window.__dgCrosshair) return;
+        window.__dgCrosshair = true;
+        Chart.register({
+            id: 'dgCrosshair',
+            beforeDatasetsDraw(chart) {
+                const type = chart.config.type;
+                if (!['line', 'bar'].includes(type) || chart.options.indexAxis === 'y' || !chart.chartArea) return;
+                const active = chart.tooltip?.getActiveElements?.() ?? [];
+                if (!active.length) return;
+                const {ctx, chartArea: {top, bottom, left, right}} = chart;
+                const x = active[0].element.x;
+                const accent = getComputedStyle(document.documentElement).getPropertyValue('--ds-accent').trim() || '#6BB1FF';
+                ctx.save();
+                ctx.fillStyle = ctx.strokeStyle = accent;
+                if (type === 'bar') {
+                    const width = (right - left) / Math.max(1, chart.data.labels?.length || 1);
+                    ctx.globalAlpha = .09;
+                    ctx.fillRect(Math.max(left, x - width / 2), top, width, bottom - top);
+                } else {
+                    ctx.globalAlpha = .45;
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([4, 4]);
+                    ctx.beginPath();ctx.moveTo(x, top);ctx.lineTo(x, bottom);ctx.stroke();
+                }
+                ctx.restore();
+            },
+        });
+    }
+    registerChartHover();
+
     function start() {
         all(viewSelector).forEach(view => viewObserver.observe(view, {attributes: true, attributeFilter: ['class'], attributeOldValue: true}));
         const main = document.getElementById('workspaceMain') || document.body;

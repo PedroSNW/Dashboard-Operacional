@@ -116,13 +116,23 @@ function chartPxPerLabel(chart) {
     return hasBars ? 50 + datasets.length * 80 : 130;
 }
 
+// Sem zoom salvo, o gráfico se ajusta à largura do painel (sem barra de rolagem).
+function chartEffectiveZoom(chart) {
+    const saved = chartZoomState[chart.canvas.id];
+    if (saved) return saved;
+    const scroller = chart.canvas.closest('.chart-scroller');
+    const labels = (chart.data.labels || []).length || 1;
+    const width = scroller?.clientWidth || 0;
+    return width ? Math.min(1, width / (labels * chartPxPerLabel(chart))) : 1;
+}
+
 function applyChartScrollWidth(chart, doResize = true) {
     const inner = chart.canvas.closest('.chart-scroll-inner');
     if (!inner) return;
     const scroller = inner.parentElement;
-    const zoom = chartZoomState[chart.canvas.id] || 1;
+    const zoom = chartEffectiveZoom(chart);
     const labels = (chart.data.labels || []).length || 1;
-    inner.style.width = `${Math.max(scroller.clientWidth, labels * chartPxPerLabel(chart) * zoom)}px`;
+    inner.style.width = scroller.clientWidth ? `${Math.max(scroller.clientWidth, labels * chartPxPerLabel(chart) * zoom)}px` : '';
     if (doResize) chart.resize();
 }
 
@@ -145,27 +155,39 @@ function wrapCanvasForScroll(canvas) {
     const label = box.querySelector('.chart-zoom-label');
     inner.appendChild(canvas);
 
+    const current = () => {
+        const chart = Chart.getChart(canvas);
+        return chart ? chartEffectiveZoom(chart) : (chartZoomState[canvas.id] || 1);
+    };
+    const zoomText = () => chartZoomState[canvas.id] ? `${Math.round(chartZoomState[canvas.id] * 100)}%` : 'Ajustado';
     const setZoom = (value, reset = false) => {
         window.DGranelMotion?.finishChart(canvas.id);
-        const zoom = Math.min(CHART_ZOOM_MAX, Math.max(CHART_ZOOM_MIN, value));
         const centerRatio = (scroller.scrollLeft + scroller.clientWidth / 2) / (inner.scrollWidth || 1);
-        chartZoomState[canvas.id] = zoom;
+        // "Ajustar à tela" remove o zoom salvo e volta a acompanhar a largura do painel.
+        if (reset) delete chartZoomState[canvas.id];
+        else chartZoomState[canvas.id] = Math.min(CHART_ZOOM_MAX, Math.max(CHART_ZOOM_MIN, Math.round(value * 100) / 100));
         savePersonalView();
-        label.textContent = `${Math.round(zoom * 100)}%`;
         const chart = Chart.getChart(canvas);
         if (chart) applyChartScrollWidth(chart);
+        label.textContent = zoomText();
         scroller.scrollLeft = reset ? 0 : centerRatio * inner.scrollWidth - scroller.clientWidth / 2;
     };
 
-    label.textContent = `${Math.round((chartZoomState[canvas.id] || 1) * 100)}%`;
-    box.querySelector('[data-z="in"]').onclick = () => setZoom((chartZoomState[canvas.id] || 1) + CHART_ZOOM_STEP);
-    box.querySelector('[data-z="out"]').onclick = () => setZoom((chartZoomState[canvas.id] || 1) - CHART_ZOOM_STEP);
+    label.textContent = zoomText();
+    box.querySelector('[data-z="in"]').onclick = () => setZoom(current() + CHART_ZOOM_STEP);
+    box.querySelector('[data-z="out"]').onclick = () => setZoom(current() - CHART_ZOOM_STEP);
     box.querySelector('[data-z="reset"]').onclick = () => setZoom(1, true);
     scroller.addEventListener('wheel', event => {
         if (!event.ctrlKey) return;
         event.preventDefault();
-        setZoom((chartZoomState[canvas.id] || 1) + (event.deltaY < 0 ? CHART_ZOOM_STEP : -CHART_ZOOM_STEP));
+        setZoom(current() + (event.deltaY < 0 ? CHART_ZOOM_STEP : -CHART_ZOOM_STEP));
     }, { passive: false });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
+        if (chartZoomState[canvas.id]) return;
+        const chart = Chart.getChart(canvas);
+        if (!chart || Math.abs((parseFloat(inner.style.width) || 0) - scroller.clientWidth) < 2) return;
+        applyChartScrollWidth(chart);
+    }).observe(scroller);
 }
 
 Chart.register({
@@ -181,7 +203,7 @@ Chart.register({
         if (!chart.canvas.closest('.chart-scroll-inner')) return;
         applyChartScrollWidth(chart, false);
         const label = chart.canvas.closest('.chart-scroll-box')?.querySelector('.chart-zoom-label');
-        if (label) label.textContent = `${Math.round((chartZoomState[chart.canvas.id] || 1) * 100)}%`;
+        if (label) label.textContent = chartZoomState[chart.canvas.id] ? `${Math.round(chartZoomState[chart.canvas.id] * 100)}%` : 'Ajustado';
     }
 });
 

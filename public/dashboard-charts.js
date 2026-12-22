@@ -55,9 +55,19 @@
         else if (type==='polarArea') issue = guidance.polarArea;
         const table = {headers,rows,issue};
         if (type==='table' || issue) return {table};
-        const palette = dark ? ['#A9B0FF','#5DC7CF','#F6C65A','#FDA4BD'] : ['#4653B8','#107774','#8C5704','#B32D61'];
-        const ink = dark?'#cbd5e1':'#475569';
-        const grid = dark?'#ffffff19':'#16274a16';
+        // Paleta D'Granel: azul de destaque, verde-água, amarelo da marca e rosa.
+        const palette = dark ? ['#6BB1FF','#60D2B0','#F2C442','#FF8CA2'] : ['#1B64C8','#0A7364','#9A6A00','#B82848'];
+        const ink = dark?'#B9C6DB':'#46556E';
+        const grid = dark?'#ffffff14':'#0e1a2e14';
+        const surface = dark?'#0C1322':'#FFFFFF';
+        const gradient = (context,color,from,to,across=false) => {
+            const area = context.chart.chartArea;
+            if (!area) return color+'66';
+            const fill = across ? context.chart.ctx.createLinearGradient(area.left,0,area.right,0)
+                : context.chart.ctx.createLinearGradient(0,area.top,0,area.bottom);
+            fill.addColorStop(0,color+from);fill.addColorStop(1,color+to);
+            return fill;
+        };
         const horizontal = type==='rank' || type==='horizontalBar';
         const bars = horizontal || type==='bar';
         const valueAxis = horizontal?'x':'y';
@@ -65,24 +75,69 @@
         const axes = (config.axisMode==='independent' || !comparable) && series.length>1;
         const sharedTitle = sharedUnit || 'Valor';
         const options = {responsive:true,maintainAspectRatio:false,animation:false,indexAxis:categoryAxis,
+            font:{family:'Inter, system-ui, -apple-system, sans-serif',size:12},
+            interaction:{mode:['doughnut','radar'].includes(type)?'nearest':'index',intersect:false},
+            layout:{padding:{top:8,right:10,bottom:2}},
             plugins:{
-                legend:{display:series.length>1 || type==='doughnut',labels:{color:ink,usePointStyle:true,boxWidth:9}},
-                tooltip:{callbacks:{label(context){
-                    const value = typeof context.parsed==='number'?context.parsed:context.parsed?.[valueAxis]??context.parsed?.r;
-                    return [(['doughnut','rank','radar'].includes(type)?context.label:context.dataset.label)||'Valor',format(value,context.dataset.unit)].join(' · ');
-                }}},
+                legend:{display:series.length>1 || type==='doughnut',position:'top',align:'start',
+                    labels:{color:ink,usePointStyle:true,pointStyle:'circle',boxWidth:8,boxHeight:8,padding:18,font:{size:12,weight:'500'}}},
+                tooltip:{backgroundColor:'rgba(7,12,24,.96)',borderColor:'rgba(255,255,255,.14)',borderWidth:1,titleColor:'#FFFFFF',
+                    bodyColor:'#D6E0F0',footerColor:'#9FB0CB',padding:12,cornerRadius:12,boxPadding:6,usePointStyle:true,caretSize:6,
+                    titleFont:{size:13,weight:'700'},bodyFont:{size:12},
+                    callbacks:{
+                        label(context){
+                            const value = typeof context.parsed==='number'?context.parsed:context.parsed?.[valueAxis]??context.parsed?.r;
+                            return [(['doughnut','rank','radar'].includes(type)?context.label:context.dataset.label)||'Valor',format(value,context.dataset.unit)].join(' · ');
+                        },
+                        afterLabel(context){
+                            if (['doughnut','rank','radar'].includes(type)) return '';
+                            const current = context.dataset.data[context.dataIndex], previous = context.dataset.data[context.dataIndex-1];
+                            if (!valid(current) || !valid(previous)) return '';
+                            const change = Math.round((current-previous)*100)/100;
+                            const sign = change>0?'▲ +':change<0?'▼ −':'● ';
+                            return sign+number.format(Math.abs(change))+(context.dataset.unit==='%'?' p.p.':'')+' vs. competência anterior';
+                        },
+                    }},
             }};
-        const axis = (name,color=ink,drawOnChartArea=true) => ({
-            type:'linear',beginAtZero:bars||type==='area',grace:bars?'7%':'5%',
-            title:{display:true,text:name,color},ticks:{color,callback:value=>format(value)},
-            grid:{color:grid,drawOnChartArea},
-        });
+        // Linhas de meta (somente gráficos de série por competência)
+        const goalLines = {}, goalValues = new Map();
+        if (!['rank','radar','doughnut'].includes(type) && !horizontal) {
+            const targetColor = dark?'#F2C442':'#9A6A00';
+            items.forEach((item,index) => {
+                const goal = Number(item?.meta);
+                const has = typeof hasIndicatorTarget==='function' ? hasIndicatorTarget(item) : Number.isFinite(goal) && goal!==0;
+                if (!has || !Number.isFinite(goal) || Object.keys(goalLines).length>=2) return;
+                const scaleID = axes ? valueAxis+(index+1) : valueAxis;
+                goalValues.set(scaleID,[...(goalValues.get(scaleID)||[]),goal]);
+                goalLines['goal'+index] = {type:'line',scaleID,value:goal,borderColor:targetColor,borderWidth:1.5,borderDash:[6,5],drawTime:'beforeDatasetsDraw',
+                    label:{display:true,content:'Meta '+format(goal,series[index].unit),position:Object.keys(goalLines).length?'start':'end',yAdjust:-12,color:targetColor,
+                        backgroundColor:dark?'rgba(12,19,34,.94)':'rgba(255,255,255,.96)',borderColor:targetColor,borderWidth:1,font:{size:10.5,weight:'600'},padding:{x:7,y:3},borderRadius:6}};
+            });
+            if (Object.keys(goalLines).length) options.plugins.annotation = {annotations:goalLines};
+        }
+        const axis = (name,color=ink,drawOnChartArea=true,scaleID=valueAxis) => {
+            const goals = goalValues.get(scaleID) || [];
+            return {
+                type:'linear',beginAtZero:bars||type==='area',grace:bars?'7%':'8%',
+                ...(goals.length ? {suggestedMin:Math.min(...goals),suggestedMax:Math.max(...goals)} : {}),
+                title:{display:true,text:name,color,font:{size:11.5,weight:'600'},padding:{bottom:6}},
+                ticks:{color,padding:8,font:{size:11.5},callback:value=>format(value)},
+                border:{display:false,dash:[3,5]},
+                grid:{color:grid,drawOnChartArea,drawTicks:false},
+            };
+        };
         const datasets = series.map((s,index)=>{
             const color=palette[index%palette.length];
-            return {label:s.name,unit:s.unit,data:s.values,borderColor:color,backgroundColor:bars?color:color+'27',
-                borderWidth:bars?0:2,borderDash:bars?[]:(index%2?[6,4]:[]),pointStyle:['circle','rectRounded','triangle','rectRot'][index%4],
-                pointRadius:labels.length>18?0:2.5,tension:0,spanGaps:false,fill:type==='area',
+            const base = {label:s.name,unit:s.unit,data:s.values,borderColor:color,spanGaps:false,
                 [valueAxis+'AxisID']:axes?valueAxis+(index+1):valueAxis};
+            if (bars) return {...base,backgroundColor:context => gradient(context,color,'FF','B8',horizontal),hoverBackgroundColor:color,borderWidth:0,
+                borderRadius:horizontal?{topRight:8,bottomRight:8}:{topLeft:8,topRight:8},borderSkipped:false,maxBarThickness:46,
+                categoryPercentage:.8,barPercentage:.86,datalabels:{anchor:'end',align:'end',offset:2}};
+            return {...base,backgroundColor:type==='area' ? context => gradient(context,color,'59','05') : color+'27',
+                borderWidth:2.5,borderDash:index%2?[6,4]:[],pointStyle:['circle','rectRounded','triangle','rectRot'][index%4],
+                pointRadius:labels.length>18?0:3.5,pointHoverRadius:6,pointBackgroundColor:surface,pointBorderColor:color,pointBorderWidth:2,
+                pointHoverBackgroundColor:color,cubicInterpolationMode:'monotone',fill:type==='area',
+                datalabels:{anchor:'end',align:'top',offset:6}};
         });
         let data = {labels:titles,datasets};
         let note = '';
@@ -100,11 +155,11 @@
                 {x:axis(sharedTitle),y:{ticks:{color:ink,autoSkip:false},grid:{display:false}}};
             note=recent+(present.length<series.length?' · '+(series.length-present.length)+' sem dado na competência':'');
         } else {
-            options.scales={[categoryAxis]:{ticks:{color:ink,maxRotation:0},grid:{display:false}}};
+            options.scales={[categoryAxis]:{ticks:{color:ink,maxRotation:0,padding:8,font:{size:11.5}},grid:{display:false},border:{color:grid}}};
             if (axes) datasets.forEach((dataset,index)=>{
                 const side=horizontal?(index%2?'top':'bottom'):(index%2?'right':'left');
                 const name=series[index].unit||series[index].name;
-                options.scales[dataset[valueAxis+'AxisID']]={...axis(name,dataset.borderColor,index===0),position:side};
+                options.scales[dataset[valueAxis+'AxisID']]={...axis(name,dataset.borderColor,index===0,dataset[valueAxis+'AxisID']),position:side};
             });
             else options.scales[valueAxis]=axis(sharedTitle);
             if (axes) note='Cada série tem sua própria escala. Compare os valores pelos respectivos eixos.';
