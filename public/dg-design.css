@@ -602,3 +602,79 @@ body.workspace-v3 .kpi-actions button {
 }
 body.workspace-v3 .kpi-actions button:hover { background: color-mix(in srgb, var(--ds-accent) 16%, transparent); color: var(--ds-accent); }
 body.workspace-v3 .kpi-actions button:last-child:hover { background: color-mix(in srgb, var(--ds-error) 16%, transparent); color: var(--ds-error); }
+
+/* =========================================================================
+   Indicadores · tabela
+   ========================================================================= */
+body.workspace-v3 #view-datagrid .overflow-x-auto { max-height: 72vh; overflow: auto; }
+body.workspace-v3 #view-datagrid .dg-table { width: 100%; min-width: 900px; }
+body.workspace-v3 #view-datagrid .dg-table :is(th, td) {
+    position: static;
+    padding: 11px 12px;
+    text-align: right;
+    white-space: nowrap;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--dg-line);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+body.workspace-v3 #view-datagrid .dg-table thead th { position: sticky; top: 0; z-index: 3; background: var(--ds-raised); font-size: 10.5px; }
+body.workspace-v3 #view-datagrid .dg-table :is(th, td).dg-col-name {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: 260px;
+    min-width: 240px;
+    max-width: 280px;
+    text-align: left;
+    white-space: normal;
+    background: var(--ds-surface);
+    box-shadow: 1px 0 0 var(--dg-line), 12px 0 16px -14px rgb(0 0 0 / 55%);
+}
+body.workspace-v3 #view-datagrid .dg-table :is(th, td).dg-col-actions {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    text-align: center;
+    background: var(--ds-surface);
+    box-shadow: -1px 0 0 var(--dg-line), -12px 0 16px -14px rgb(0 0 0 / 55%);
+}
+body.workspace-v3 #view-datagrid .dg-table thead :is(.dg-col-name, .dg-col-actions) { z-index: 4; background: var(--ds-raised); }
+body.workspace-v3 #view-datagrid .dg-table tbody tr:hover > td { background: color-mix(in srgb, var(--ds-accent) 7%, var(--ds-surface)); }
+body.workspace-v3 #view-datagrid .dg-table td[colspan] { text-align: center; white-space: normal; }
+body.workspace-v3 #view-datagrid .dg-table :is(th, td):is(.dg-col-status, .dg-col-trend) { text-align: center; }
+body.workspace-v3 #view-datagrid .dg-table .dg-col-last { background: color-mix(in srgb, var(--ds-accent) 7%, transparent); font-weight: 700; }
+body.workspace-v3 #view-datagrid .dg-table thead .dg-col-last { color: var(--ds-accent); background: color-mix(in srgb, var(--ds-accent) 14%, var(--ds-raised)); }
+body.workspace-v3 #view-datagrid .dg-table .dg-col-summary { color: var(--ds-muted); }
+.dg-name { display: block; font-size: 12.5px; font-weight: 650; line-height: 1.35; color: var(--ds-text); }
+.dg-sub { display: block; margin-top: 2px; font-size: 11px; color: var(--ds-subtle); }
+.dg-muted { color: var(--ds-subtle); }
+.dg-val { display: inline-block; min-width: 44px; padding: 3px 8px; border-radius: 8px; }
+.dg-val.ok { background: color-mix(in srgb, var(--ds-success) 14%, transparent); color: var(--ds-success); }
+.dg-val.off { background: color-mix(in srgb, var(--ds-error) 15%, transparent); color: var(--ds-error); font-weight: 700; }
+.dg-spark { display: inline-block; vertical-align: middle; overflow: visible; color: var(--ds-accent); }
+.dg-spark.ok { color: var(--ds-success); }
+.dg-spark.off { color: var(--ds-error); }
+.dg-spark path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dg-spark circle { fill: currentColor; }
+.dg-spark-goal { stroke: var(--dg-yellow); stroke-width: 1; stroke-dasharray: 3 3; }
+.dg-col-actions > div { display: inline-flex; gap: 2px; }
+body.workspace-v3 #view-datagrid .dg-action {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    color: var(--ds-muted);
+    transition: background var(--ds-speed), color var(--ds-speed);
+}
+body.workspace-v3 #view-datagrid .dg-action:hover { background: color-mix(in srgb, var(--ds-accent) 16%, transparent); color: var(--ds-accent); }
+body.workspace-v3 #view-datagrid .dg-action.dg-danger:hover { background: color-mix(in srgb, var(--ds-error) 16%, transparent); color: var(--ds-error); }
+.dg-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 18px; margin: 0; font-size: 12px; color: var(--ds-muted); }
+.dg-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 3px; vertical-align: -1px; }
+.dg-legend .ok::before { background: var(--ds-success); }
+.dg-legend .off::before { background: var(--ds-error); }
+.dg-legend .goal::before { height: 0; width: 16px; border-top: 2px dashed var(--dg-yellow); border-radius: 0; vertical-align: 3px; }
+body.workspace-v3 #view-datagrid [data-dg-filter] { cursor: pointer; transition: transform .3s var(--dg-ease), border-color .25s; }
+body.workspace-v3 #view-datagrid [data-dg-filter]:hover { transform: translateY(-2px); border-color: var(--ds-accent); }
+body.workspace-v3 #view-datagrid [data-dg-filter][aria-pressed="true"] { border-color: var(--ds-accent); box-shadow: 0 0 0 1px var(--ds-accent); }

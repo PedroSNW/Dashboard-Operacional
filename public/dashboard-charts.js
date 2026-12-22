@@ -111,7 +111,7 @@
                 goalValues.set(scaleID,[...(goalValues.get(scaleID)||[]),goal]);
                 goalLines['goal'+index] = {type:'line',scaleID,value:goal,borderColor:targetColor,borderWidth:1.5,borderDash:[6,5],drawTime:'beforeDatasetsDraw',
                     label:{display:true,content:'Meta '+format(goal,series[index].unit),position:Object.keys(goalLines).length?'start':'end',yAdjust:-12,color:targetColor,
-                        backgroundColor:dark?'rgba(12,19,34,.94)':'rgba(255,255,255,.96)',borderColor:targetColor,borderWidth:1,font:{size:10.5,weight:'600'},padding:{x:7,y:3},borderRadius:6}};
+                        backgroundColor:'transparent',borderWidth:0,textStrokeColor:surface,textStrokeWidth:3,font:{size:11,weight:'700'},padding:2}};
             });
             if (Object.keys(goalLines).length) options.plugins.annotation = {annotations:goalLines};
         }

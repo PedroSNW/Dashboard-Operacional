@@ -138,7 +138,36 @@
     }
     registerChartHover();
 
+
+    // 7) Indicadores: os resumos "Dentro da meta" e "Fora da meta" também filtram a tabela
+    function summaryFilters() {
+        const select = document.getElementById('statusFilter');
+        if (!select) return;
+        const cards = [['statMetaOk', 'OK'], ['statMetaOff', 'ACOMPANHAR']]
+            .map(([id, value]) => [document.getElementById(id)?.parentElement, value])
+            .filter(([card]) => card);
+        const sync = () => cards.forEach(([card, value]) => card.setAttribute('aria-pressed', String(select.value === value)));
+        cards.forEach(([card, value]) => {
+            card.dataset.dgFilter = value;
+            card.setAttribute('role', 'button');
+            card.tabIndex = 0;
+            card.title = 'Clique para filtrar a tabela';
+            const apply = () => {
+                select.value = select.value === value ? 'TODOS' : value;
+                select.dispatchEvent(new Event('change', {bubbles: true}));
+                sync();
+            };
+            card.addEventListener('click', apply);
+            card.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') {event.preventDefault();apply();}
+            });
+        });
+        select.addEventListener('change', sync);
+        sync();
+    }
+
     function start() {
+        summaryFilters();
         all(viewSelector).forEach(view => viewObserver.observe(view, {attributes: true, attributeFilter: ['class'], attributeOldValue: true}));
         const main = document.getElementById('workspaceMain') || document.body;
         contentObserver.observe(main, {childList: true, subtree: true});

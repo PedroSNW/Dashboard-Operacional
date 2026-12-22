@@ -3265,24 +3265,23 @@ function populateSetoresDropdown() {
 function renderTableHeader() {
     const headerRow = document.getElementById('tableHeaderRow');
     let html = `
-        <th class="py-3 px-3">Ações</th>
-        <th class="py-3 px-3">Setor</th>
-        <th class="py-3 px-3">Indicador</th>
-        <th class="py-3 px-2 text-center">Meta</th>
-        <th class="py-3 px-2 text-center">Unid.</th>
+        <th class="dg-col-name">Indicador</th>
+        <th class="dg-col-status">Status</th>
+        <th class="dg-col-trend">Tendência</th>
+        <th class="dg-col-num">Meta</th>
     `;
 
     const labels = getSelectedDashboardMonthLabels();
     labels.forEach((m, idx) => {
         const isLast = idx === labels.length - 1;
-        html += `<th class="py-3 px-2 text-right ${isLast ? 'text-amber-300 font-bold' : ''}">${escapeHtml(m)}</th>`;
+        html += `<th class="dg-col-month ${isLast ? 'dg-col-last' : ''}">${escapeHtml(m)}</th>`;
     });
 
     html += `
-        <th class="py-3 px-3 text-right bg-amber-950/20">Média</th>
-        <th class="py-3 px-3 text-center bg-amber-950/20">Min / Max</th>
-        <th class="py-3 px-3 text-center" title="Mudança numérica, sem classificação de desempenho">Variação</th>
-        <th class="py-3 px-3 text-center">Status</th>
+        <th class="dg-col-num dg-col-summary">Média</th>
+        <th class="dg-col-num dg-col-summary">Mín / Máx</th>
+        <th class="dg-col-num" title="Mudança numérica, sem classificação de desempenho">Variação</th>
+        <th class="dg-col-actions">Ações</th>
     `;
 
     headerRow.innerHTML = html;
@@ -3295,6 +3294,31 @@ function getIndicatorTooltip(indicator) {
     if (name.includes('crlv')) return 'Percentual de veículos da frota com Certificado de Registro e Licenciamento de Veículo liberado.';
     if (name.includes('acidente') && (name.includes('milhao') || name.includes('milhão'))) return 'Quantidade de acidentes normalizada por milhão de quilômetros rodados.';
     return '';
+}
+
+// Minitendência da linha: valores do período e, tracejada, a meta.
+function indicatorSparkline(monthly, goal, status) {
+    const values = monthly.labels.map((_, i) => {
+        const v = monthly.values[i];
+        return v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
+    });
+    const present = values.filter(v => v !== null);
+    if (present.length < 2) return '<span class="dg-muted">—</span>';
+    const width = 96, height = 30, pad = 4;
+    const scale = goal === null ? present : [...present, goal];
+    const low = Math.min(...scale), span = (Math.max(...scale) - low) || 1;
+    const x = i => (pad + i / Math.max(1, values.length - 1) * (width - pad * 2)).toFixed(1);
+    const y = v => (height - pad - (v - low) / span * (height - pad * 2)).toFixed(1);
+    let path = '', pen = false, last = 0;
+    values.forEach((v, i) => {
+        if (v === null) { pen = false; return; }
+        path += `${pen ? 'L' : 'M'}${x(i)} ${y(v)} `;
+        pen = true;
+        last = i;
+    });
+    const tone = status === 'OK' ? 'ok' : status === 'ACOMPANHAR' ? 'off' : '';
+    const goalLine = goal === null ? '' : `<line x1="${pad}" x2="${width - pad}" y1="${y(goal)}" y2="${y(goal)}" class="dg-spark-goal"/>`;
+    return `<svg class="dg-spark ${tone}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Tendência de ${fmtVal(present[0])} para ${fmtVal(present[present.length - 1])}">${goalLine}<path d="${path.trim()}"/><circle cx="${x(last)}" cy="${y(values[last])}" r="2.6"/></svg>`;
 }
 
 function renderTable() {
@@ -3329,7 +3353,7 @@ function renderTable() {
     document.getElementById('indicatorResultTotal').textContent = currentData.length;
     if (!filtered.length) {
         const row = document.createElement('tr'), cell = document.createElement('td');
-        cell.colSpan = getSelectedDashboardMonthLabels().length + 9;
+        cell.colSpan = getSelectedDashboardMonthLabels().length + 8;
         const empty = document.createElement('div');
         empty.className = 'indicator-empty';
         const title = document.createElement('strong'), detail = document.createElement('p');
@@ -3365,30 +3389,41 @@ function renderTable() {
         if (m.status === 'OK') badge = '<span class="px-2 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">OK</span>';
         if (m.status === 'ACOMPANHAR') badge = '<span class="px-2 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 font-semibold">FORA DA META</span>';
 
+        const meta = item.meta === null || item.meta === undefined || item.meta === '' ? NaN : Number(item.meta);
+        // Só colore quando a coluna Meta mostra um valor (meta zero não confirmada fica neutra).
+        const target = hasIndicatorTarget(item) ? meta : null;
+        const direction = getIntelligenceDirection(item);
         let valoresTdHtml = '';
         monthly.labels.forEach((_, idx) => {
             const val = monthly.values[idx] !== undefined ? monthly.values[idx] : null;
             const isLast = idx === monthly.labels.length - 1;
-            valoresTdHtml += `<td data-competency-index="${idx}" class="py-2.5 px-2 text-right font-mono text-[11px] ${isLast ? 'font-bold text-amber-300' : ''}">${fmtVal(val)}</td>`;
+            const state = val === null || val === '' ? 'N/A' : compareIndicatorTarget(Number(val), target, direction);
+            const tone = state === 'OK' ? 'ok' : state === 'ACOMPANHAR' ? 'off' : '';
+            const hint = tone ? ` title="${tone === 'ok' ? 'Dentro da meta' : 'Fora da meta'}"` : '';
+            valoresTdHtml += `<td data-competency-index="${idx}" class="dg-col-month ${isLast ? 'dg-col-last' : ''}"><span class="dg-val ${tone}"${hint}>${fmtVal(val)}</span></td>`;
         });
+        const actionClass = 'dg-action';
+        const name = escapeHtml(item.indicador);
 
         tr.innerHTML = `
-            <td class="py-2.5 px-3">
-                <div class="flex items-center gap-1">
-                    <button onclick="openDetailModal(${origIndex})" title="Inspecionar indicador" aria-label="Inspecionar ${escapeHtml(item.indicador)}" class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800 text-slate-300 transition hover:bg-amber-500 hover:text-slate-950"><i class="fa-solid fa-eye text-xs" aria-hidden="true"></i></button>
-                    <button onclick="openEditModal(${origIndex})" title="Editar indicador" aria-label="Editar ${escapeHtml(item.indicador)}" class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800 text-slate-300 transition hover:bg-slate-700"><i class="fa-solid fa-pen text-xs" aria-hidden="true"></i></button>
-                    <button onclick="deleteIndicator(${origIndex})" title="Excluir indicador" aria-label="Excluir ${escapeHtml(item.indicador)}" class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800 text-rose-400 transition hover:bg-rose-900/60"><i class="fa-solid fa-trash text-xs" aria-hidden="true"></i></button>
+            <td class="dg-col-name">
+                <span data-indicator-field="indicador" title="${escapeHtml(getIndicatorTooltip(item.indicador))}" class="dg-name">${name}</span>
+                <span class="dg-sub">${escapeHtml(item.setor)} · ${escapeHtml(item.und)}</span>
+            </td>
+            <td class="dg-col-status">${badge}</td>
+            <td class="dg-col-trend">${indicatorSparkline(monthly, target, m.status)}</td>
+            <td data-indicator-field="meta" class="dg-col-num">${hasIndicatorTarget(item) ? escapeHtml(fmtVal(item.meta, item.und)) : '-'}</td>
+            ${valoresTdHtml}
+            <td class="dg-col-num dg-col-summary">${fmtVal(m.avg, item.und)}</td>
+            <td class="dg-col-num dg-col-summary">${fmtVal(m.min)} / ${fmtVal(m.max)}</td>
+            <td class="dg-col-num">${trendIcon}</td>
+            <td class="dg-col-actions">
+                <div>
+                    <button onclick="openDetailModal(${origIndex})" title="Inspecionar indicador" aria-label="Inspecionar ${name}" class="${actionClass}"><i class="fa-solid fa-eye"></i></button>
+                    <button onclick="openEditModal(${origIndex})" title="Editar indicador" aria-label="Editar ${name}" class="${actionClass}"><i class="fa-solid fa-pen"></i></button>
+                    <button onclick="deleteIndicator(${origIndex})" title="Excluir indicador" aria-label="Excluir ${name}" class="${actionClass} dg-danger"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </td>
-            <td class="py-2.5 px-3 font-medium text-slate-400 text-[11px]">${escapeHtml(item.setor)}</td>
-            <td data-indicator-field="indicador" title="${escapeHtml(getIndicatorTooltip(item.indicador))}" class="py-2.5 px-3 font-semibold text-white text-[11px]">${escapeHtml(item.indicador)}</td>
-            <td data-indicator-field="meta" class="py-2.5 px-2 text-center font-mono text-slate-400 text-[11px]">${hasIndicatorTarget(item) ? escapeHtml(fmtVal(item.meta, item.und)) : '-'}</td>
-            <td class="py-2.5 px-2 text-center text-slate-400 text-[11px]">${escapeHtml(item.und)}</td>
-            ${valoresTdHtml}
-            <td class="py-2.5 px-3 text-right font-mono font-semibold bg-amber-950/20 text-slate-200 text-[11px]">${fmtVal(m.avg, item.und)}</td>
-            <td class="py-2.5 px-3 text-center font-mono text-[10px] text-slate-400 bg-amber-950/20">${fmtVal(m.min)} / ${fmtVal(m.max)}</td>
-            <td class="py-2.5 px-3 text-center text-[10px]">${trendIcon}</td>
-            <td class="py-2.5 px-3 text-center">${badge}</td>
         `;
         tbody.appendChild(tr);
     });

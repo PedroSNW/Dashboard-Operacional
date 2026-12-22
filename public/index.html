@@ -38,7 +38,7 @@
     <link rel="stylesheet" href="onepage.css?v=design-v4">
     <link rel="stylesheet" href="workspace-experience.css?v=graficos">
     <link rel="stylesheet" href="workspace-home.css?v=apresentacao-1">
-    <link rel="stylesheet" href="dg-design.css?v=paineis-1">
+    <link rel="stylesheet" href="dg-design.css?v=indicadores-1">
 </head>
 <body class="min-h-screen pb-12 flex flex-col bg-radial-glow antialiased selection:bg-amber-500 selection:text-slate-950">
     <script>document.body.classList.toggle('light-theme',document.documentElement.dataset.theme==='light');</script>
@@ -774,7 +774,8 @@
                 <p class="indicator-filter-count" role="status" aria-atomic="true"><strong id="filteredCount">0</strong> de <span id="indicatorResultTotal">0</span> indicadores exibidos</p>
             </section>
             <button id="dropZone" type="button" onclick="document.getElementById('csvFileInput').click()" aria-labelledby="csvDropLabel" aria-describedby="csvDropHelp"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i><strong id="csvDropLabel">Selecionar arquivo CSV</strong><span id="csvDropHelp">Você também pode arrastar o arquivo até aqui.</span></button>
-            <section class="glass-card overflow-hidden rounded-2xl border border-slate-800"><div class="overflow-x-auto" tabindex="0" role="region" aria-label="Tabela de indicadores por competência"><table class="w-full border-collapse text-left text-xs"><thead><tr id="tableHeaderRow" class="border-b border-amber-500/20 bg-[#0A1329] font-semibold text-amber-400"></tr></thead><tbody id="tableBody" class="divide-y divide-slate-800/60 text-slate-300"></tbody></table></div></section>
+            <p class="dg-legend"><span class="ok">Dentro da meta</span><span class="off">Fora da meta</span><span class="goal">Linha tracejada na tendência: meta</span></p>
+            <section class="glass-card overflow-hidden rounded-2xl border border-slate-800"><div class="overflow-x-auto" tabindex="0" role="region" aria-label="Tabela de indicadores por competência"><table class="dg-table w-full border-collapse text-left text-xs"><thead><tr id="tableHeaderRow" class="border-b border-amber-500/20 bg-[#0A1329] font-semibold text-amber-400"></tr></thead><tbody id="tableBody" class="divide-y divide-slate-800/60 text-slate-300"></tbody></table></div></section>
         </div>
 
         <div id="view-audit" class="page-view hidden space-y-6">
@@ -1098,8 +1099,8 @@
     <!-- ================= SCRIPT & LÓGICA AUTOMÁTICA ================= -->
         <script src="competencies.js?v=1"></script>
         <script src="pending-state.js?v=periodo"></script>
-        <script src="dashboard-charts.js?v=paineis-1"></script>
-        <script src="main.js?v=paineis-1"></script>
+        <script src="dashboard-charts.js?v=indicadores-1"></script>
+        <script src="main.js?v=indicadores-1"></script>
         <script src="dashboard-layout.js?v=graficos"></script>
         <script src="ai.js?v=periodo"></script>
         <script src="pdf-progress.js?v=3"></script>
@@ -1119,7 +1120,7 @@
         <script src="workspace-experience.js?v=home-1"></script>
     <script src="workspace-home-data.js?v=panorama-1"></script>
     <script src="workspace-home.js?v=apresentacao-1"></script>
-    <script src="dg-design.js?v=paineis-1"></script>
+    <script src="dg-design.js?v=indicadores-1"></script>
 </body>
 </html>
 
