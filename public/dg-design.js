@@ -166,7 +166,26 @@
         sync();
     }
 
+
+    // 8) Inteligência: barra de proporção nos resumos por gravidade
+    function severityShares() {
+        const cards = all('#view-intelligence .alert-severity-filter');
+        if (!cards.length) return;
+        const read = card => Number((card.querySelector('strong')?.textContent || '').replace(/\D/g, '')) || 0;
+        const update = () => {
+            const total = cards.reduce((sum, card) => sum + read(card), 0);
+            cards.forEach(card => card.style.setProperty('--share', total ? (read(card) / total * 100).toFixed(1) + '%' : '0%'));
+        };
+        const watcher = new MutationObserver(update);
+        cards.forEach(card => {
+            const value = card.querySelector('strong');
+            if (value) watcher.observe(value, {childList: true, characterData: true, subtree: true});
+        });
+        update();
+    }
+
     function start() {
+        severityShares();
         summaryFilters();
         all(viewSelector).forEach(view => viewObserver.observe(view, {attributes: true, attributeFilter: ['class'], attributeOldValue: true}));
         const main = document.getElementById('workspaceMain') || document.body;

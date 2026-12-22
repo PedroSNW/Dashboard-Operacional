@@ -678,3 +678,199 @@ body.workspace-v3 #view-datagrid .dg-action.dg-danger:hover { background: color-
 body.workspace-v3 #view-datagrid [data-dg-filter] { cursor: pointer; transition: transform .3s var(--dg-ease), border-color .25s; }
 body.workspace-v3 #view-datagrid [data-dg-filter]:hover { transform: translateY(-2px); border-color: var(--ds-accent); }
 body.workspace-v3 #view-datagrid [data-dg-filter][aria-pressed="true"] { border-color: var(--ds-accent); box-shadow: 0 0 0 1px var(--ds-accent); }
+
+/* =========================================================================
+   Inteligência
+   ========================================================================= */
+body.workspace-v3 #view-intelligence > section:first-child {
+    position: relative;
+    overflow: hidden;
+    flex-direction: row;
+    align-items: center;
+    padding: 22px 28px;
+    background:
+        radial-gradient(520px 200px at 100% 0%, color-mix(in srgb, var(--ds-accent) 18%, transparent), transparent 70%),
+        linear-gradient(180deg, color-mix(in srgb, var(--ds-text) 2.5%, var(--ds-surface)), var(--ds-surface));
+}
+body.workspace-v3 #view-intelligence > section:first-child::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 18px;
+    bottom: 18px;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background: linear-gradient(180deg, var(--ds-accent) 65%, var(--dg-yellow) 65%);
+}
+body.workspace-v3 #view-intelligence > section:first-child h2 { font-size: 26px; letter-spacing: -.03em; }
+body.workspace-v3 #view-intelligence > p {
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--ds-accent) 7%, transparent);
+    font-size: 12px;
+    color: var(--ds-muted);
+}
+
+/* Abas em formato de controle segmentado */
+body.workspace-v3 #view-intelligence > nav {
+    width: fit-content;
+    max-width: 100%;
+    gap: 4px;
+    padding: 5px;
+    border: 1px solid var(--dg-line);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ds-text) 3%, var(--ds-surface));
+}
+body.workspace-v3 #view-intelligence > nav button { min-height: 38px; padding: 8px 18px; border: 0; border-radius: 999px; background: transparent; color: var(--ds-muted); }
+body.workspace-v3 #view-intelligence > nav button:hover { color: var(--ds-text); background: color-mix(in srgb, var(--ds-accent) 9%, transparent); }
+body.workspace-v3 #view-intelligence > nav button[aria-pressed="true"] {
+    background: var(--ds-primary);
+    color: var(--ds-on-primary);
+    box-shadow: 0 8px 18px -10px var(--dg-glow);
+}
+body.workspace-v3 #view-intelligence > nav button[aria-pressed="true"] i { color: inherit; }
+
+/* Resumo por gravidade */
+body.workspace-v3 #view-intelligence .alert-severity-filter {
+    --tone: var(--ds-accent);
+    position: relative;
+    overflow: hidden;
+    padding: 18px 22px 22px;
+    border-radius: var(--dg-r-lg);
+    border: 1px solid color-mix(in srgb, var(--tone) 24%, transparent);
+    background:
+        radial-gradient(260px 140px at 100% 0%, color-mix(in srgb, var(--tone) 18%, transparent), transparent 70%),
+        var(--ds-surface);
+    color: var(--tone);
+    text-align: left;
+    transition: transform .35s var(--dg-ease), border-color .25s, box-shadow .35s;
+}
+body.workspace-v3 #view-intelligence .alert-severity-filter[data-alert-severity="CRITICO"] { --tone: var(--ds-error); }
+body.workspace-v3 #view-intelligence .alert-severity-filter[data-alert-severity="ATENCAO"] { --tone: var(--ds-warning); }
+body.workspace-v3 #view-intelligence .alert-severity-filter:hover { transform: translateY(-3px); box-shadow: 0 18px 34px -24px var(--tone); }
+body.workspace-v3 #view-intelligence .alert-severity-filter[aria-pressed="true"] { border-color: var(--tone); box-shadow: 0 0 0 1px var(--tone), 0 18px 34px -24px var(--tone); }
+body.workspace-v3 #view-intelligence .alert-severity-filter strong { display: block; margin-top: 4px; font-size: 40px; font-weight: 800; line-height: 1.05; letter-spacing: -.04em; }
+body.workspace-v3 #view-intelligence .alert-severity-action { position: absolute; right: 18px; bottom: 16px; font-size: 11.5px; color: var(--ds-muted); text-decoration: none; }
+body.workspace-v3 #view-intelligence .alert-severity-filter::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 4px;
+    width: var(--share, 0%);
+    border-radius: 0 4px 4px 0;
+    background: var(--tone);
+    transition: width 1s var(--dg-ease);
+}
+
+/* Filtros compactos */
+body.workspace-v3 #subtab-content-alerts > section.glass-card { padding: 16px 20px; }
+body.workspace-v3 #subtab-content-alerts > section.glass-card > * { margin-top: 10px; }
+body.workspace-v3 #subtab-content-alerts > section.glass-card > :first-child { margin-top: 0; }
+@media (min-width: 1280px) {
+    body.workspace-v32 #view-intelligence .ux-alert-filters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* Alertas: grupos em duas colunas, com faixa de cor por gravidade */
+@media (min-width: 1280px) {
+    body.workspace-v3 #alertsContainer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    body.workspace-v3 #alertsContainer > * { margin: 0; }
+    body.workspace-v3 #alertsContainer > :not(.ux-alert-group) { grid-column: 1 / -1; }
+}
+body.workspace-v32 #view-intelligence .ux-alert-group {
+    border: 1px solid var(--dg-line);
+    border-radius: var(--dg-r-lg);
+    background: var(--ds-surface);
+    box-shadow: var(--ds-shadow);
+}
+body.workspace-v32 #view-intelligence .ux-alert-group-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    background: color-mix(in srgb, var(--ds-accent) 7%, var(--ds-surface));
+    border-bottom: 1px solid var(--dg-line);
+}
+body.workspace-v32 #view-intelligence .ux-alert-group-heading h3 { font-size: 14px; }
+body.workspace-v32 #view-intelligence .ux-alert-record {
+    --tone: var(--ds-accent);
+    position: relative;
+    gap: 6px;
+    padding: 12px 18px 12px 24px;
+    border-bottom: 1px solid var(--dg-line);
+    transition: background var(--ds-speed);
+}
+body.workspace-v32 #view-intelligence .ux-alert-record[data-severity="CRITICO"] { --tone: var(--ds-error); }
+body.workspace-v32 #view-intelligence .ux-alert-record[data-severity="ATENCAO"] { --tone: var(--ds-warning); }
+body.workspace-v32 #view-intelligence .ux-alert-record::before { content: ""; position: absolute; left: 10px; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--tone); }
+body.workspace-v32 #view-intelligence .ux-alert-record:hover { background: color-mix(in srgb, var(--tone) 6%, transparent); }
+body.workspace-v32 #view-intelligence .ux-alert-record.is-read { opacity: .68; }
+body.workspace-v32 #view-intelligence .ux-alert-record > p { font-size: 13px; }
+body.workspace-v32 #view-intelligence .ux-severity { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+body.workspace-v32 #view-intelligence .ux-read-state { font-size: 11px; color: var(--ds-subtle); }
+body.workspace-v32 #view-intelligence .ux-alert-top button { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+body.workspace-v32 #view-intelligence .ux-alert-details summary { font-size: 12px; font-weight: 600; }
+body.workspace-v32 #view-intelligence .ux-alert-details[open] > p { margin-top: 8px; line-height: 1.55; }
+
+/* Diagnóstico por indicador */
+@media (min-width: 1280px) {
+    body.workspace-v3 #intelligenceAnalysisList { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); align-items: start; }
+}
+body.workspace-v3 #view-intelligence .intelligence-analysis {
+    --tone: var(--ds-accent);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 20px 22px 18px;
+    border: 1px solid var(--dg-line);
+    border-radius: var(--dg-r-lg);
+    background:
+        radial-gradient(320px 150px at 0% 0%, color-mix(in srgb, var(--tone) 12%, transparent), transparent 70%),
+        var(--ds-surface);
+    box-shadow: var(--ds-shadow);
+    transition: transform .35s var(--dg-ease), border-color .25s;
+}
+body.workspace-v3 #view-intelligence .intelligence-analysis-critical { --tone: var(--ds-error); }
+body.workspace-v3 #view-intelligence .intelligence-analysis-attention { --tone: var(--ds-warning); }
+body.workspace-v3 #view-intelligence .intelligence-analysis::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--tone); }
+body.workspace-v3 #view-intelligence .intelligence-analysis:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--tone) 45%, var(--dg-line)); }
+body.workspace-v3 #view-intelligence .intelligence-analysis h3 { font-size: 15px; }
+body.workspace-v3 #view-intelligence .intelligence-analysis > button {
+    align-self: flex-start;
+    margin-top: 14px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ds-accent) 11%, transparent);
+    color: var(--ds-accent);
+}
+body.workspace-v3 #view-intelligence .intelligence-analysis > button:hover { background: color-mix(in srgb, var(--ds-accent) 20%, transparent); }
+
+/* Central de IA */
+body.workspace-v3 #aiIntegrationTestCard {
+    max-width: 1100px;
+    margin-inline: auto;
+    padding: 28px;
+    border: 1px solid color-mix(in srgb, var(--ds-accent) 26%, var(--dg-line));
+    border-radius: 24px;
+    background:
+        radial-gradient(600px 260px at 50% -10%, color-mix(in srgb, var(--ds-accent) 16%, transparent), transparent 70%),
+        var(--ds-surface);
+    box-shadow: var(--ds-shadow);
+}
+body.workspace-v3 #aiPromptInput { min-height: 52px; padding-inline: 18px; border-radius: 16px; font-size: 14px; }
+body.workspace-v3 #aiTestButton { min-height: 52px; padding-inline: 24px; border-radius: 16px; }
+body.workspace-v3 #aiIntegrationTestCard button[type="button"] { border-radius: 999px; }
+body.workspace-v3 #aiResponseContainer { border-radius: 18px; }
+body.workspace-v3 #aiResponseBody { font-size: 14px; line-height: 1.7; }
+
+/* Filtros dos alertas: resumo, limpar e contagem numa única linha */
+body.workspace-v3 #subtab-content-alerts > section.glass-card { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; }
+body.workspace-v3 #subtab-content-alerts > section.glass-card > * { margin: 0; }
+body.workspace-v3 #subtab-content-alerts > section.glass-card > :first-child,
+body.workspace-v3 #subtab-content-alerts > section.glass-card > .ux-alert-filters { flex: 1 0 100%; }
+body.workspace-v3 #subtab-content-alerts > section.glass-card > :not(:first-child):not(.ux-alert-filters) { font-size: 12px; color: var(--ds-subtle); margin-top: 10px; }
+body.workspace-v3 #subtab-content-alerts > section.glass-card > :last-child { margin-left: auto; }
+body.workspace-v3 #subtab-content-alerts > section.glass-card > button { min-height: 30px; padding: 4px 14px; border-radius: 999px; }
