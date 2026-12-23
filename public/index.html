@@ -38,7 +38,7 @@
     <link rel="stylesheet" href="onepage.css?v=design-v4">
     <link rel="stylesheet" href="workspace-experience.css?v=graficos">
     <link rel="stylesheet" href="workspace-home.css?v=apresentacao-1">
-    <link rel="stylesheet" href="dg-design.css?v=inteligencia-1">
+    <link rel="stylesheet" href="dg-design.css?v=gestao-1">
 </head>
 <body class="min-h-screen pb-12 flex flex-col bg-radial-glow antialiased selection:bg-amber-500 selection:text-slate-950">
     <script>document.body.classList.toggle('light-theme',document.documentElement.dataset.theme==='light');</script>
@@ -568,6 +568,14 @@
         </div>
 
         <div id="view-reports" class="page-view hidden space-y-6">
+            <section class="glass-card dg-hero">
+                <div>
+                    <p class="dg-eyebrow"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Comunicação gerencial D'Granel</p>
+                    <h2>Relatórios</h2>
+                    <p>Monte o recorte, revise a prévia e exporte em PDF ou Word.</p>
+                </div>
+                <ol class="dg-steps" aria-label="Etapas do relatório"><li>Configurar</li><li>Revisar</li><li>Exportar</li></ol>
+            </section>
             <section class="glass-card report-panel" id="reportConfigureStage"><header class="report-panel-heading"><h2>Relatórios gerenciais</h2><p>Defina o período e os indicadores que entram no relatório.</p></header>
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4 report-filters">
                     <label>Objetivo do relatório<select id="reportType"><option value="executivo">Visão gerencial</option><option value="mensal">Mensal — uma competência</option><option value="trimestral">Trimestral — três competências</option><option value="anual">Anual — doze competências</option><option value="comparativo">Comparativo</option><option value="critico">Crítico</option></select></label>
@@ -718,7 +726,7 @@
             </dialog>
         </div>
         <div id="view-governance" class="page-view hidden space-y-6">
-            <section class="glass-card flex flex-col justify-between gap-4 rounded-2xl p-5 lg:flex-row lg:items-center">
+            <section class="dg-hero glass-card flex flex-col justify-between gap-4 rounded-2xl p-5 lg:flex-row lg:items-center">
                 <div>
                     <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400"><i class="fa-solid fa-shield-halved"></i> Qualidade e ciclo de dados</div>
                     <h2 class="mt-1 text-xl font-bold text-white">Governança de Indicadores</h2>
@@ -779,6 +787,13 @@
         </div>
 
         <div id="view-audit" class="page-view hidden space-y-6">
+            <section class="glass-card dg-hero">
+                <div>
+                    <p class="dg-eyebrow"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Rastreabilidade D'Granel</p>
+                    <h2>Auditoria e dados</h2>
+                    <p>Consulte quem alterou o quê e, quando necessário, edite a base em JSON.</p>
+                </div>
+            </section>
             <section class="glass-card space-y-4 rounded-2xl p-6"><div class="flex items-center justify-between border-b border-slate-800 pb-4"><div><h3 class="flex items-center gap-2 text-base font-bold text-white"><i class="fa-solid fa-shield-halved text-amber-400"></i> Histórico de Alterações e Auditoria</h3><p class="text-xs text-slate-400">A data registrada é quando os valores foram atualizados no Dashboard; não representa necessariamente a data do evento operacional.</p></div><button onclick="carregarLogsAuditoria()" class="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200"><i class="fa-solid fa-rotate"></i> Atualizar Logs</button></div><div class="max-h-[300px] overflow-x-auto rounded-xl border border-slate-800"><table class="w-full text-left text-xs"><thead class="sticky top-0 bg-[#0A1329] font-semibold text-amber-400"><tr><th class="p-3">Data / Hora</th><th class="p-3">Usuário</th><th class="p-3">Ação</th><th class="p-3">Detalhes</th></tr></thead><tbody id="auditLogsTableBody" class="divide-y divide-slate-800 font-mono text-[11px] text-slate-300"><tr><td colspan="4" class="p-4 text-center text-slate-500">Carregando logs...</td></tr></tbody></table></div></section>
             <section class="glass-card space-y-4 rounded-2xl p-6"><div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4"><div><h3 class="flex items-center gap-2 text-base font-bold text-white"><i class="fa-solid fa-code text-amber-400"></i> Editor e Inspeção de Dados em Nível de Código (JSON)</h3><p class="text-xs text-slate-400">Copie, faça backup ou edite a estrutura dos dados em formato JSON.</p></div><div class="flex items-center gap-2"><button onclick="copyRawJSON()" class="rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200"><i class="fa-solid fa-copy mr-1"></i> Copiar JSON</button><button onclick="applyRawJSON()" class="rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950"><i class="fa-solid fa-check mr-1"></i> Aplicar Alterações JSON</button></div></div><textarea id="jsonEditor" class="h-[350px] w-full rounded-xl border border-slate-800 bg-[#050A17] p-4 font-mono text-xs leading-relaxed text-amber-400 focus:border-amber-500 focus:outline-none"></textarea></section>
         </div>
@@ -1120,7 +1135,7 @@
         <script src="workspace-experience.js?v=home-1"></script>
     <script src="workspace-home-data.js?v=panorama-1"></script>
     <script src="workspace-home.js?v=apresentacao-1"></script>
-    <script src="dg-design.js?v=inteligencia-1"></script>
+    <script src="dg-design.js?v=gestao-1"></script>
 </body>
 </html>
 

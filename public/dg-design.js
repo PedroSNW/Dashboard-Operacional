@@ -184,7 +184,33 @@
         update();
     }
 
+
+    // 9) Governança: proporção nos resumos e cor no seletor de direção (somente visual)
+    function governanceVisuals() {
+        const view = document.getElementById('view-governance');
+        if (!view) return;
+        const number = id => Number((document.getElementById(id)?.textContent || '').replace(/[^\d]/g, '')) || 0;
+        let queued = false;
+        const update = () => {
+            queued = false;
+            view.querySelectorAll('.governance-direction-select').forEach(select => {select.dataset.value = select.value || 'pendente';});
+            const configured = number('governanceConfiguredCount'), pending = number('governancePendingCount');
+            const total = configured + pending;
+            const shares = {
+                governanceConfiguredCount: total ? configured / total * 100 : 0,
+                governancePendingCount: total ? pending / total * 100 : 0,
+                governanceCompletionPercent: number('governanceCompletionPercent'),
+            };
+            Object.entries(shares).forEach(([id, share]) => document.getElementById(id)?.parentElement.style.setProperty('--share', share.toFixed(1) + '%'));
+        };
+        const queue = () => {if (!queued) {queued = true;requestAnimationFrame(update);}};
+        new MutationObserver(queue).observe(view, {childList: true, subtree: true, characterData: true});
+        view.addEventListener('change', queue);
+        queue();
+    }
+
     function start() {
+        governanceVisuals();
         severityShares();
         summaryFilters();
         all(viewSelector).forEach(view => viewObserver.observe(view, {attributes: true, attributeFilter: ['class'], attributeOldValue: true}));
