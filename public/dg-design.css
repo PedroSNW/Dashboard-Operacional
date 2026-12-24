@@ -1072,3 +1072,196 @@ body.workspace-v3 #jsonEditor {
     line-height: 1.65;
     tab-size: 2;
 }
+
+/* =========================================================================
+   Acabamento geral
+   ========================================================================= */
+
+/* ---- Menu de configurações flutua sobre o menu lateral ------------------- */
+body.workspace-v3 .v3-sidebar-footer details { position: relative; }
+body.workspace-v3 .v3-sidebar-footer #v3SettingsPanel {
+    position: absolute;
+    top: auto;
+    bottom: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: calc(100vh - 110px);
+    margin: 0;
+    overflow-y: auto;
+    z-index: 70;
+    padding: 10px;
+    border: 1px solid color-mix(in srgb, var(--ds-accent) 28%, var(--dg-line));
+    border-radius: 16px;
+    background: var(--ds-surface);
+    box-shadow: 0 24px 60px -18px rgb(0 0 0 / 65%);
+}
+@media (prefers-reduced-motion: no-preference) {
+    body.workspace-v3 .v3-sidebar-footer details[open] #v3SettingsPanel { animation: dg-rise .28s var(--dg-ease) backwards; }
+}
+
+/* ---- Janelas ------------------------------------------------------------- */
+body.workspace-v3 div.fixed[id^="modal"] {
+    background: color-mix(in srgb, #050912 68%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+body.workspace-v3 div.fixed[id^="modal"] > .glass-card {
+    max-height: 92vh;
+    overflow-y: auto;
+    border: 1px solid color-mix(in srgb, var(--ds-accent) 22%, var(--dg-line));
+    background: var(--ds-surface);
+    box-shadow: 0 40px 100px -30px rgb(0 0 0 / 75%);
+    transform: none;
+}
+body.workspace-v3 div.fixed[id^="modal"] > .glass-card:hover { transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+    body.workspace-v3 div.fixed[id^="modal"]:not(.hidden) > .glass-card { animation: dg-rise .4s var(--dg-ease) backwards; }
+    body.workspace-v3 dialog[open]:not(#opPresentation) { animation: dg-rise .35s var(--dg-ease) backwards; }
+}
+
+/* Detalhe do indicador: mais largo, todos os meses visíveis */
+body.workspace-v3 #modalDetail > .glass-card { max-width: 1120px; }
+body.workspace-v3 #modalDetail .h-48 { height: 280px; }
+body.workspace-v3 #modalDetail table :is(th, td) { padding: 9px 8px; text-align: center; white-space: nowrap; }
+
+/* Criação de gráfico: formulário à esquerda, prévia à direita */
+@media (min-width: 1100px) {
+    body.workspace-v3 #modalChartConfig > .glass-card { max-width: 1040px; }
+    body.workspace-v3 #chartConfigForm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px 24px; align-items: start; }
+    body.workspace-v3 #chartConfigForm > * { grid-column: 1; margin: 0; min-width: 0; }
+    body.workspace-v3 #chartConfigForm > section {
+        grid-column: 2;
+        grid-row: 1 / span 8;
+        position: sticky;
+        top: 0;
+        padding: 16px;
+        border: 1px solid var(--dg-line);
+        border-radius: 16px;
+        background: color-mix(in srgb, var(--ds-text) 2.5%, transparent);
+    }
+    body.workspace-v3 #chartConfigForm > div:last-child { grid-column: 1 / -1; }
+}
+
+/* Confirmações de exclusão e restauração: ação de risco em vermelho */
+.swal2-popup:has(.swal2-warning) .swal2-actions .swal2-confirm {
+    background: var(--ds-error) !important;
+    color: var(--ds-surface) !important;
+}
+.swal2-popup:has(.swal2-warning) .swal2-actions .swal2-cancel {
+    background: var(--ds-raised) !important;
+    color: var(--ds-text) !important;
+}
+.swal2-popup .swal2-actions button { border-radius: 12px !important; font-weight: 650; }
+.swal2-popup { border: 1px solid var(--dg-line); }
+
+/* Prévia da importação */
+body.workspace-v3 #importPreviewDialog { width: min(760px, 92vw); }
+body.workspace-v3 #importPreviewChanges { max-height: 340px; padding: 0; list-style: none; }
+body.workspace-v3 #importPreviewChanges li {
+    --tone: var(--ds-accent);
+    padding: 9px 12px 9px 16px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--tone) 9%, transparent);
+    box-shadow: inset 3px 0 0 var(--tone);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+body.workspace-v3 #importPreviewChanges li[data-kind="novo"] { --tone: var(--ds-success); }
+body.workspace-v3 #importPreviewChanges li[data-kind="alterado"] { --tone: var(--ds-warning); }
+body.workspace-v3 #importPreviewChanges li[data-kind="removido"] { --tone: var(--ds-error); }
+
+/* Catálogo "Explorar tudo" */
+body.workspace-v3 #homeCatalog { width: min(1080px, 92vw); max-width: none; max-height: 88vh; border-radius: 24px; }
+@media (min-width: 1000px) {
+    body.workspace-v3 #homeCatalogGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+}
+body.workspace-v3 #homeCatalogGrid > * { border-radius: 14px; transition: transform .3s var(--dg-ease), border-color .2s, background .2s; }
+body.workspace-v3 #homeCatalogGrid > *:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--ds-accent) 50%, transparent); background: color-mix(in srgb, var(--ds-accent) 8%, var(--ds-surface)); }
+
+/* Busca rápida (Ctrl K) */
+body.workspace-v3 .workspace-search { border: 1px solid color-mix(in srgb, var(--ds-accent) 28%, var(--dg-line)); border-radius: 22px; box-shadow: 0 40px 100px -30px rgb(0 0 0 / 75%); }
+body.workspace-v3 .workspace-search-result { border-radius: 12px; transition: background var(--ds-speed), box-shadow var(--ds-speed), padding .25s var(--dg-ease); }
+body.workspace-v3 .workspace-search-result:is(:hover, :focus-visible, [aria-selected="true"], .active) {
+    padding-left: 18px;
+    background: color-mix(in srgb, var(--ds-accent) 12%, transparent);
+    box-shadow: inset 3px 0 0 var(--ds-accent);
+}
+
+/* OnePage: caixas de seleção alinhadas na janela de IA */
+body.workspace-v3 #opAiDialog .op-check { display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; }
+body.workspace-v3 #opAiDialog .op-check:hover { background: color-mix(in srgb, var(--ds-accent) 8%, transparent); }
+body.workspace-v3 #opAiDialog .op-check input { flex: none; width: 16px; height: 16px; margin: 0; }
+
+/* Visão geral: aderência global em formato de selo */
+body.workspace-v3 .home-banner .home-banner-pill {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 14px;
+    width: fit-content;
+    min-width: 0;
+    margin-top: 10px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+body.workspace-v3 .home-banner .home-banner-pill > * { margin: 0; }
+
+/* ---- Tela de acesso ------------------------------------------------------ */
+body.workspace-v3 #authScreen {
+    background:
+        radial-gradient(900px 500px at 8% 0%, color-mix(in srgb, var(--ds-accent) 18%, transparent), transparent 70%),
+        radial-gradient(600px 360px at 0% 100%, rgb(242 196 66 / 8%), transparent 70%),
+        var(--ds-bg);
+}
+body.workspace-v3 #authScreen > .glass-card {
+    position: relative;
+    overflow: hidden;
+    padding: 36px 34px;
+    box-shadow: 0 40px 90px -40px rgb(0 0 0 / 65%);
+}
+body.workspace-v3 #authScreen > .glass-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--ds-accent) 70%, var(--dg-yellow) 70%);
+}
+body.workspace-v3 #authScreen h2 { font-size: 30px; letter-spacing: -.035em; }
+body.workspace-v3 #authForm input { min-height: 46px; }
+body.workspace-v3 #authForm button { min-height: 46px; }
+body.workspace-v3 .workspace-login-scene { position: relative; overflow: hidden; border-radius: 26px; }
+.dg-login-logo {
+    position: absolute !important;
+    left: 24px;
+    bottom: 24px;
+    z-index: 3;
+    width: 210px !important;
+    height: auto !important;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 20px 40px -18px rgb(0 0 0 / 60%);
+    object-fit: contain !important;
+    opacity: 1 !important;
+    animation: none !important;
+    transform: none !important;
+}
+@media (max-width: 900px) { .dg-login-logo { display: none; } }
+
+/* ---- Detalhes ------------------------------------------------------------ */
+body.workspace-v3 :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--ds-primary); }
+body.workspace-v3 .kpi-value, body.workspace-v3 .home-metric strong { font-variant-numeric: tabular-nums; }
+body.workspace-v3 button:disabled { cursor: not-allowed; }
+
+/* Impressão: sem efeitos */
+@media print {
+    body.workspace-v3 { background: #fff !important; }
+    body.workspace-v3 *, body.workspace-v3 *::before, body.workspace-v3 *::after { animation: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+.dg-login-logo { top: 24px !important; bottom: auto !important; }
+@media (min-width: 1100px) {
+    body.workspace-v3 #chartConfigForm > div:last-child { position: sticky; bottom: -24px; z-index: 3; padding-bottom: 8px; background: var(--ds-surface); }
+}

@@ -209,7 +209,21 @@
         queue();
     }
 
+
+    // 10) Prévia da importação: cor por tipo de mudança (somente visual)
+    function importColors() {
+        const list = document.getElementById('importPreviewChanges');
+        if (!list) return;
+        const paint = () => list.querySelectorAll('li').forEach(item => {
+            const text = item.textContent.trim().toLowerCase();
+            item.dataset.kind = /^(cadastro )?inclu/.test(text) ? 'novo' : /^alterad/.test(text) ? 'alterado' : /^(remov|exclu)/.test(text) ? 'removido' : 'outro';
+        });
+        new MutationObserver(paint).observe(list, {childList: true});
+        paint();
+    }
+
     function start() {
+        importColors();
         governanceVisuals();
         severityShares();
         summaryFilters();
