@@ -38,7 +38,7 @@
     <link rel="stylesheet" href="onepage.css?v=design-v4">
     <link rel="stylesheet" href="workspace-experience.css?v=graficos">
     <link rel="stylesheet" href="workspace-home.css?v=apresentacao-1">
-    <link rel="stylesheet" href="dg-design.css?v=acabamento-1">
+    <link rel="stylesheet" href="dg-design.css?v=organizar-1">
 </head>
 <body class="min-h-screen pb-12 flex flex-col bg-radial-glow antialiased selection:bg-amber-500 selection:text-slate-950">
     <script>document.body.classList.toggle('light-theme',document.documentElement.dataset.theme==='light');</script>
@@ -388,6 +388,7 @@
             <section class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/20 bg-[#0A1329]/80 p-3.5"><div class="flex items-center gap-2 text-xs font-bold text-slate-300"><i class="fa-solid fa-chart-column text-amber-400"></i> Gráficos da operação</div><div class="flex w-full items-center gap-3 sm:w-auto"><details id="dashboardMonthPicker" class="relative"><summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-slate-700 bg-[#070D1E] px-3 py-2 text-xs text-slate-200"><i class="fa-solid fa-calendar-days text-amber-400"></i><span>Meses:</span><span id="dashboardMonthSummary" class="font-semibold">Todos os meses</span></summary><div class="absolute right-0 top-full z-30 mt-2 w-64 rounded-lg border border-slate-700 bg-[#111C38] p-3 shadow-xl"><div class="mb-2 flex items-center justify-between border-b border-slate-700 pb-2"><span class="text-[11px] font-semibold text-slate-300">Meses exibidos</span><div class="flex gap-2"><button type="button" id="selectAllDashboardMonths" class="text-[10px] font-semibold text-amber-400">Todos</button><button type="button" id="clearDashboardMonths" class="text-[10px] font-semibold text-slate-400">Limpar</button></div></div><div id="dashboardMonthOptions" class="grid max-h-56 grid-cols-2 gap-1 overflow-y-auto"></div></div></details><button onclick="openChartModal()" class="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-400 transition hover:bg-amber-500 hover:text-slate-950"><i class="fa-solid fa-plus"></i> Novo Gráfico</button></div></section>
             <div class="dashboard-layout-toolbar" id="dashboardLayoutToolbar" hidden>
                 <button id="dashboardLayoutEdit" type="button" class="v3-button" aria-expanded="false" aria-controls="dashboardLayoutActions">Editar layout</button>
+                <button id="dashboardLayoutAuto" type="button" class="v3-button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Organizar automaticamente</button>
                 <div id="dashboardLayoutActions" hidden>
                     <button id="dashboardLayoutApply" type="button" class="v3-button workspace-primary">Aplicar layout</button>
                     <button id="dashboardLayoutCancel" type="button" class="v3-button">Cancelar edição</button>
@@ -1115,9 +1116,9 @@
     <!-- ================= SCRIPT & LÓGICA AUTOMÁTICA ================= -->
         <script src="competencies.js?v=1"></script>
         <script src="pending-state.js?v=periodo"></script>
-        <script src="dashboard-charts.js?v=indicadores-1"></script>
+        <script src="dashboard-charts.js?v=organizar-1"></script>
         <script src="main.js?v=indicadores-1"></script>
-        <script src="dashboard-layout.js?v=graficos"></script>
+        <script src="dashboard-layout.js?v=organizar-1"></script>
         <script src="ai.js?v=periodo"></script>
         <script src="pdf-progress.js?v=3"></script>
         <script src="report-content.js?v=periodo"></script>

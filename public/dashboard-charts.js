@@ -107,7 +107,8 @@
                 const goal = Number(item?.meta);
                 const has = typeof hasIndicatorTarget==='function' ? hasIndicatorTarget(item) : Number.isFinite(goal) && goal!==0;
                 if (!has || !Number.isFinite(goal) || Object.keys(goalLines).length>=2) return;
-                const scaleID = axes ? valueAxis+(index+1) : valueAxis;
+                const scaleID = axes ? valueAxis+(index+1) : valueAxis; 
+                if (Object.values(goalLines).some(line => line.scaleID===scaleID && line.value===goal)) return;
                 goalValues.set(scaleID,[...(goalValues.get(scaleID)||[]),goal]);
                 goalLines['goal'+index] = {type:'line',scaleID,value:goal,borderColor:targetColor,borderWidth:1.5,borderDash:[6,5],drawTime:'beforeDatasetsDraw',
                     label:{display:true,content:'Meta '+format(goal,series[index].unit),position:Object.keys(goalLines).length?'start':'end',yAdjust:-12,color:targetColor,
@@ -155,7 +156,7 @@
                 {x:axis(sharedTitle),y:{ticks:{color:ink,autoSkip:false},grid:{display:false}}};
             note=recent+(present.length<series.length?' · '+(series.length-present.length)+' sem dado na competência':'');
         } else {
-            options.scales={[categoryAxis]:{ticks:{color:ink,maxRotation:0,padding:8,font:{size:11.5}},grid:{display:false},border:{color:grid}}};
+            options.scales={[categoryAxis]:{ticks:{color:ink,maxRotation:0,autoSkipPadding:14,padding:8,font:{size:11.5}},grid:{display:false},border:{color:grid}}};
             if (axes) datasets.forEach((dataset,index)=>{
                 const side=horizontal?(index%2?'top':'bottom'):(index%2?'right':'left');
                 const name=series[index].unit||series[index].name;

@@ -1265,3 +1265,7 @@ body.workspace-v3 button:disabled { cursor: not-allowed; }
 @media (min-width: 1100px) {
     body.workspace-v3 #chartConfigForm > div:last-child { position: sticky; bottom: -24px; z-index: 3; padding-bottom: 8px; background: var(--ds-surface); }
 }
+
+/* Painéis · organizar automaticamente */
+#dashboardLayoutAuto i { margin-right: 6px; color: var(--dg-yellow); }
+@media (max-width: 1023px) { #dashboardLayoutAuto { display: none; } }

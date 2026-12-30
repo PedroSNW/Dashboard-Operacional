@@ -5,6 +5,7 @@
     const actions = document.getElementById('dashboardLayoutActions');
     const help = document.getElementById('dashboardLayoutHelp');
     const status = document.getElementById('dashboardLayoutStatus');
+    const helpText = help.textContent;
     const desktop = matchMedia('(min-width: 1024px)');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const columns = 12;
@@ -145,6 +146,7 @@
         grid.toggleAttribute('data-arranged', arranged);
         grid.toggleAttribute('data-editing', editing);
         toolbar.hidden = !cards.length;
+        if (!editing) help.textContent = helpText;
         edit.hidden = editing;
         actions.hidden = help.hidden = !editing;
         edit.setAttribute('aria-expanded', String(editing));
@@ -392,11 +394,71 @@
         show();
         cards[0]?.node.querySelector('[data-layout-action]')?.focus();
     });
+    // ---------- Organização automática ----------
+    // Mantém a ordem atual e monta fileiras que ocupam a largura toda. Gráficos com 2 ou mais
+    // séries, ou com muitas competências, ficam mais largos. O resultado entra como rascunho.
+    const autoButton = document.getElementById('dashboardLayoutAuto');
+
+    function isWide(key) {
+        const chart = Chart.getChart(key);
+        return Boolean(chart) && (chart.data.datasets.length > 1 || (chart.data.labels?.length ?? 0) > 18);
+    }
+
+    function automaticSlots() {
+        const keys = [...layout].sort(([, a], [, b]) => order(a, b)).map(([key]) => key);
+        const rows = [];
+        let row = [], used = 0;
+        for (const key of keys) {
+            const item = { key, wide: isWide(key) };
+            const width = item.wide ? 6 : 4;
+            if (row.length && used + width > columns) { rows.push(row); row = []; used = 0; }
+            row.push(item);
+            used += width;
+        }
+        if (row.length) rows.push(row);
+        // Evita um gráfico sozinho no fim depois de uma fileira de três.
+        const last = rows[rows.length - 1], previous = rows[rows.length - 2];
+        if (last?.length === 1 && previous?.length === 3) last.unshift(previous.pop());
+
+        const slots = {};
+        let y = 0;
+        for (const items of rows) {
+            const wide = items.filter(item => item.wide).length;
+            const total = items.reduce((sum, item) => sum + (item.wide ? 6 : 4), 0);
+            const h = items.length === 1 ? 9 : 8;
+            let x = 0;
+            for (const item of items) {
+                // A sobra vai para os gráficos largos; sem eles, divide por igual.
+                const w = wide && total <= columns ? (item.wide ? 6 : 4) + (item.wide ? (columns - total) / wide : 0)
+                    : columns / items.length;
+                slots[item.key] = { x: roundWidth(x), y, w: roundWidth(w), h };
+                x += w;
+            }
+            y += h;
+        }
+        return slots;
+    }
+
+    autoButton.addEventListener('click', () => {
+        if (!owner || !cards.length) return;
+        endDrag();
+        if (!drafts.has(owner)) drafts.set(owner, { initial: new Map(layout), slots: Object.fromEntries(layout), changed: false });
+        const editing = draft();
+        layout = arrange(automaticSlots());
+        editing.slots = Object.fromEntries(layout);
+        editing.changed = true;
+        show(true);
+        help.textContent = 'Prévia da organização automática. Clique em Aplicar layout para manter ou em Cancelar edição para voltar. Você ainda pode ajustar qualquer gráfico pelas alças.';
+        status.textContent = help.textContent;
+        document.getElementById('dashboardLayoutApply').focus({ preventScroll: true });
+    });
+
     function close(apply) {
         const editing = draft();
         if (!editing) return;
         endDrag();
         drafts.delete(owner);
+        help.textContent = helpText;
         const changed = editing.changed && [...layout].some(([key, slot]) => !sameSlot(editing.initial.get(key), slot));
         if (apply && changed && owner === getActiveDashboard() && epoch === sessionEpoch) {
             owner.chartLayout = { ...owner.chartLayout, ...Object.fromEntries(layout) };
